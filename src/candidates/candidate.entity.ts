@@ -1,0 +1,32 @@
+import { CV } from "../CVs/cv.entity";
+import { User } from "../users/user.entity";
+import { CandidateStatus } from "./enums/candidate-status.enum";
+import { Entity, PrimaryGeneratedColumn, ManyToOne, Column, OneToOne, JoinColumn } from "typeorm";
+
+@Entity('candidates')
+export class Candidate {
+
+    @PrimaryGeneratedColumn({name: 'id'})
+    id: number;
+
+    @Column({name: 'user_id'})
+    user_id: number;
+
+    @OneToOne(() => User, {nullable: false})
+    @JoinColumn({ 
+        name: 'user_id' 
+    })
+    user: User;
+
+    @Column({name: 'cv_id'})
+    cv_id: number;
+
+    @OneToOne(() => CV, {nullable: true})
+    @JoinColumn({ 
+        name: 'cv_id' 
+    })
+    cv: CV;
+
+    @Column({ type: 'enum', enum: CandidateStatus })
+    status: CandidateStatus;
+}

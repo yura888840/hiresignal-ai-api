@@ -1,0 +1,5 @@
+export enum EmploerVerificiationStatus {
+    CONFIRMED = 'CONFIRMED',
+    PENDING_VERIFICATION = 'PENDING_VERIFICATION',
+    REJECTED = 'REJECTED',
+}

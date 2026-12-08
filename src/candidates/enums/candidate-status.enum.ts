@@ -1,0 +1,5 @@
+export enum CandidateStatus {
+    ACTIVE = 'ACTIVE',
+    WAITING_FOR_VERIFICATION = 'WAITING_FOR_VERIFICATION',
+    REJECTED = 'REJECTED',
+}
