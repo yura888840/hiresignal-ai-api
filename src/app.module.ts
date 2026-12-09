@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
+import { VectorStorageModule } from './vector-storage/vector-storage.module';
+import { IngestionModule } from './ingestion/ingestion.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConfigModule } from '@nestjs/config';
 import { UsersModule } from './users/users.module';
 import { CVsModule } from './CVs/cvs.module';
 import { CandidatesModule } from './candidates/candidates.module';
@@ -7,10 +10,14 @@ import { JobPositionsModule } from './job-positions/job-positions.module';
 import { EmployersModule } from './employers/employers.module';
 import { CandidateInterestModuleModule } from './employer-to-candidate-interests/candidate-interest.module';
 import { JobApplicationsModule } from './job-applications/job-applications.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
-  imports: [ 
-    UsersModule, 
+  imports: [
+    AiModule,
+    IngestionModule,
+    VectorStorageModule,
+    UsersModule,
     CVsModule,
     CandidatesModule,
     JobPositionsModule,
@@ -26,6 +33,9 @@ import { JobApplicationsModule } from './job-applications/job-applications.modul
       database: 'work',
       autoLoadEntities: true,
       synchronize: true,
+    }),
+    ConfigModule.forRoot({
+      isGlobal: true,
     }),
   ],
 })
