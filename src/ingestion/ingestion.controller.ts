@@ -1,15 +1,57 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import {
+    Controller,
+    Post,
+    Body,
+    UseInterceptors,
+    UploadedFile,
+} from '@nestjs/common';
+import { UploadDocumentResponseDto } from './dto/upload-document-response.dto';
+import { UnsupportedFileTypeException } from '../exceptions/types/unsupported-file-type';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { IngestDocumentDto } from './dto/ingest-document.dto';
 import { IngestionService } from './ingestion.service';
+import 'multer';
+import { ApiBody, ApiConsumes, ApiCreatedResponse } from '@nestjs/swagger';
 
 @Controller('ingestion')
 export class IngestionController {
-  constructor(private readonly service: IngestionService) {}
-  @Post()
-  async upload(
-    @Body()
-    ingestDocumentDto: IngestDocumentDto,
-  ): Promise<void> {
-    await this.service.ingest(ingestDocumentDto);
-  }
+    constructor(private readonly service: IngestionService) {}
+    @Post()
+    async upload(
+        @Body()
+        ingestDocumentDto: IngestDocumentDto,
+    ): Promise<void> {
+        await this.service.ingest(ingestDocumentDto);
+    }
+
+    @Post('upload')
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiConsumes('multipart/form-data')
+    @ApiBody({
+        schema: {
+            type: 'object',
+            required: ['file'],
+            properties: {
+                file: {
+                    type: 'string',
+                    format: 'binary',
+                },
+            },
+        },
+    })
+    @ApiCreatedResponse({ type: UploadDocumentResponseDto })
+    async upload_document(
+        @UploadedFile() file: Express.Multer.File,
+    ): Promise<UploadDocumentResponseDto> {
+        // Handle the uploaded file here
+        if (file.mimetype !== 'text/plain') {
+            throw new UnsupportedFileTypeException(
+                'Only txt files are supported',
+            );
+        }
+
+        await this.service.ingestTxtFile(file);
+
+        return new UploadDocumentResponseDto();
+    }
 }

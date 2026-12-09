@@ -15,8 +15,8 @@ import { AiModule } from './ai/ai.module';
 @Module({
   imports: [
     AiModule,
-    IngestionModule,
     VectorStorageModule,
+    IngestionModule,
     UsersModule,
     CVsModule,
     CandidatesModule,
