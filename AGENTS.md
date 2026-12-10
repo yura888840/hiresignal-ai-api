@@ -2,7 +2,7 @@
 
 Remind me - to think about how rules should be placesd and structures in current project
 
-Each module has dtos in dto folder of moudule
+Each module has dtos in dto folder of module
 Name and style convention : as an example /usres/dto
 
 Modules :
