@@ -43,7 +43,6 @@ export class IngestionController {
     async upload_document(
         @UploadedFile() file: Express.Multer.File,
     ): Promise<UploadDocumentResponseDto> {
-        // Handle the uploaded file here
         if (file.mimetype !== 'text/plain') {
             throw new UnsupportedFileTypeException(
                 'Only txt files are supported',
