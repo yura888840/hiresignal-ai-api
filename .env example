@@ -1,0 +1,7 @@
+GEMINI_API_KEY=
+GEMINI_GENERATION_MODEL=gemini-3.5-flash-lite
+
+GEMINI_EMBEDDING_MODEL=gemini-embedding-2
+QDRANT_URL=http://localhost:6333
+
+KNOWLEDGE_DB_COLLECTION_NAME=work
