@@ -1,3 +1,7 @@
 export class UploadDocumentResponseDto {
-    chunksCreated: number = 1;
+    chunksCreated: number = 0;
+
+    constructor(chunksCreated: number) {
+        this.chunksCreated = chunksCreated;
+    }
 }

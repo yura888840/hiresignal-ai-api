@@ -15,14 +15,14 @@ import { ApiBody, ApiConsumes, ApiCreatedResponse } from '@nestjs/swagger';
 
 @Controller('ingestion')
 export class IngestionController {
-    constructor(private readonly service: IngestionService) {}
-    @Post()
-    async upload(
-        @Body()
-        ingestDocumentDto: IngestDocumentDto,
-    ): Promise<void> {
-        await this.service.ingest(ingestDocumentDto);
-    }
+    constructor(private readonly ingestionService: IngestionService) {}
+    // @Post()
+    // async upload(
+    //     @Body()
+    //     ingestDocumentDto: IngestDocumentDto,
+    // ): Promise<void> {
+    //     await this.service.ingest(ingestDocumentDto);
+    // }
 
     @Post('upload')
     @UseInterceptors(FileInterceptor('file'))
@@ -43,14 +43,15 @@ export class IngestionController {
     async upload_document(
         @UploadedFile() file: Express.Multer.File,
     ): Promise<UploadDocumentResponseDto> {
-        if (file.mimetype !== 'text/plain') {
-            throw new UnsupportedFileTypeException(
-                'Only txt files are supported',
-            );
-        }
+        // if (file.mimetype !== 'text/plain') {
+        //     throw new UnsupportedFileTypeException(
+        //         'Only txt files are supported',
+        //     );
+        // }
 
-        await this.service.ingestTxtFile(file);
+        //const chunksCreated = await this.service.ingestTxtFile(file);
+        const chunksCreated = await this.ingestionService.ingest(file);
 
-        return new UploadDocumentResponseDto();
+        return new UploadDocumentResponseDto(chunksCreated);
     }
 }
