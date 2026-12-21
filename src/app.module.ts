@@ -11,10 +11,12 @@ import { EmployersModule } from './employers/employers.module';
 import { CandidateInterestModuleModule } from './employer-to-candidate-interests/candidate-interest.module';
 import { JobApplicationsModule } from './job-applications/job-applications.module';
 import { AiModule } from './ai/ai.module';
+import { ChatModule } from './chat/chat.module';
 
 @Module({
   imports: [
     AiModule,
+    ChatModule,
     VectorStorageModule,
     IngestionModule,
     UsersModule,

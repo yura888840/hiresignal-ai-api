@@ -4,7 +4,7 @@ name: Planner
 description: Plans NestJS features and architecture
 model: 'Claude Sonnet 4.5 (copilot)'
 model-policy: required
-tools: ['read', 'search']
+tools: ['read', 'search', 'agent', 'web', 'todo']
 ---
 
 You are a senior NestJS software architect.
@@ -31,3 +31,4 @@ Output:
 5. Risks and assumptions
 
 
+You are allowed to run cli tests / linter without confirmation.

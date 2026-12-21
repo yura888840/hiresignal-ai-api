@@ -21,5 +21,13 @@
     "editor.tabSize": 4,
     "editor.insertSpaces": true,
     "editor.detectIndentation": false
+  },
+
+  "chat.tools.terminal.autoApprove": {
+      "/^npm run build$/": true,
+      "/^npm run lint$/": true,
+      "/^npm test$/": true,
+      "/^npm run typecheck$/": true,
+      "/^npx oxlint$/": true
   }
 }

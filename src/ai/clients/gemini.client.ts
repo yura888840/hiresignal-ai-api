@@ -3,31 +3,60 @@ import { Injectable } from '@nestjs/common';
 import axios from 'axios';
 import { GeminiRequest } from '../models/gemini/gemini-request.model';
 import { GeminiResponse } from '../models/gemini/gemini-response.model';
+import { GeminiEmbeddingsResponse } from '../models/gemini/gemini-embeddings-response.model';
+import { GeminiEmbeddingRequest } from '../models/gemini/gemini-embeddings-request.model';
 
 @Injectable()
 export class GeminiClient {
-  private httpClient: axios.AxiosInstance;
+    private readonly apiKey: string;
+    private readonly models: {
+        generateContent: string;
+        embedContent: string;
+    };
+    private readonly baseUrl = 'https://generativelanguage.googleapis.com';
 
-  constructor(private configService: ConfigService) {
-    const geminiBaseUrl = this.buildGeminiBaseUrl(
-      this.configService.getOrThrow('GEMINI_GENERATION_MODEL'),
-    );
-    const geminiApiKey = this.configService.getOrThrow('GEMINI_API_KEY');
+    constructor(private configService: ConfigService) {
+        this.apiKey = this.configService.getOrThrow('GEMINI_API_KEY');
 
-    this.httpClient = axios.create({
-      baseURL: geminiBaseUrl,
-      timeout: 10000,
-      headers: {
-        'x-goog-api-key': `${geminiApiKey}`,
-      },
-    });
-  }
+        this.models = {
+            generateContent: this.configService.getOrThrow(
+                'GEMINI_GENERATION_MODEL',
+            ),
+            embedContent: this.configService.getOrThrow(
+                'GEMINI_EMBEDDING_MODEL',
+            ),
+        };
+    }
 
-  async generateContent(geminiRequest: GeminiRequest): Promise<GeminiResponse> {
-    return (await this.httpClient.post<GeminiResponse>('', geminiRequest)).data;
-  }
+    async generateContent(
+        geminiRequest: GeminiRequest,
+    ): Promise<GeminiResponse> {
+        const httpClient = this.buildHttpClient('generateContent');
+        return (await httpClient.post('', geminiRequest)).data;
+    }
 
-  private buildGeminiBaseUrl(model: string): string {
-    return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  }
+    async getEmbedding(
+        embeddingRequest: GeminiEmbeddingRequest,
+    ): Promise<GeminiEmbeddingsResponse> {
+        const httpClient = this.buildHttpClient('embedContent');
+        return (await httpClient.post('', embeddingRequest)).data;
+    }
+
+    private buildHttpClient(
+        type: 'generateContent' | 'embedContent',
+    ): axios.AxiosInstance {
+        const geminiUrl = this.buildGeminiBaseUrl(this.models[type], type);
+
+        return axios.create({
+            baseURL: geminiUrl,
+            timeout: 10000,
+            headers: {
+                'x-goog-api-key': `${this.apiKey}`,
+            },
+        });
+    }
+
+    private buildGeminiBaseUrl(model: string, whatToGenerate: string): string {
+        return `${this.baseUrl}/v1beta/models/${model}:${whatToGenerate}`;
+    }
 }

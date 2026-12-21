@@ -1,17 +1,39 @@
 import { QdrantVectorStore } from '@langchain/qdrant';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { Document } from 'langchain';
+import { QdrantClient as ScoredQdrantClient } from './clients/qdrant.client';
 import { VectorStorageService } from './vector-storage.service';
 
 describe('VectorStorageService', () => {
     let service: VectorStorageService;
     let addDocuments: jest.MockedFunction<QdrantVectorStore['addDocuments']>;
+    let similaritySearch: jest.MockedFunction<QdrantVectorStore['similaritySearch']>;
+    let scoredSearchSimilar: jest.MockedFunction<
+        ScoredQdrantClient['searchSimilar']
+    >;
+    let getOrThrow: jest.Mock;
 
     beforeEach(async () => {
         addDocuments = jest.fn().mockResolvedValue(undefined);
+        similaritySearch = jest.fn();
+        scoredSearchSimilar = jest.fn(async () => ({ chunks: [] }));
+        getOrThrow = jest.fn().mockReturnValue('3');
         const module = await Test.createTestingModule({
             providers: [
                 VectorStorageService,
-                { provide: QdrantVectorStore, useValue: { addDocuments } },
+                {
+                    provide: QdrantVectorStore,
+                    useValue: { addDocuments, similaritySearch },
+                },
+                {
+                    provide: ConfigService,
+                    useValue: { getOrThrow },
+                },
+                {
+                    provide: ScoredQdrantClient,
+                    useValue: { searchSimilar: scoredSearchSimilar },
+                },
             ],
         }).compile();
 
@@ -43,6 +65,48 @@ describe('VectorStorageService', () => {
             expect.objectContaining({ pageContent: 'first chunk', metadata }),
             expect.objectContaining({ pageContent: 'second chunk', metadata }),
         ]);
+    });
+
+    it('searches with the configured limit and returns document texts in order', async () => {
+        similaritySearch.mockResolvedValue([
+            new Document({ pageContent: 'first result', metadata: { id: 1 } }),
+            new Document({ pageContent: 'second result', metadata: { id: 2 } }),
+        ]);
+
+        await expect(service.getRelevantChunks('search query')).resolves.toEqual([
+            'first result',
+            'second result',
+        ]);
+        expect(getOrThrow).toHaveBeenCalledWith('TOP_K_VALUE');
+        expect(similaritySearch).toHaveBeenCalledTimes(1);
+        expect(similaritySearch).toHaveBeenCalledWith('search query', 3);
+    });
+
+    it('returns an empty list when the search finds no documents', async () => {
+        similaritySearch.mockResolvedValue([]);
+
+        await expect(service.getRelevantChunks('no matches')).resolves.toEqual([]);
+    });
+
+    it('propagates similarity search errors', async () => {
+        const error = new Error('search unavailable');
+        similaritySearch.mockRejectedValue(error);
+
+        await expect(service.getRelevantChunks('search query')).rejects.toBe(error);
+    });
+
+    it('returns chunk texts from the Qdrant client', async () => {
+        const chunks = [
+            { chunk: 'first result', score: 0.91 },
+            { chunk: 'second result', score: 0.72 },
+        ];
+        scoredSearchSimilar.mockResolvedValue({ chunks });
+
+        await expect(service.searchSimilar([0.1, -0.25])).resolves.toEqual([
+            'first result',
+            'second result',
+        ]);
+        expect(scoredSearchSimilar).toHaveBeenCalledWith([0.1, -0.25]);
     });
 
     it.each(['document', 'chunks'])(

@@ -14,7 +14,7 @@
 
 ## Setup
 
-Copy .env.example into .env
+Copy `.env example` into `.env`.
 
 Adjust Gemini API keys. To obtain Gemini API key, please visit: https://aistudio.google.com/api-keys
 
@@ -29,3 +29,18 @@ Than
 npm run start:dev
 ```
 to run project in dev mode
+
+## Vector search
+
+Configure `QDRANT_URL`, `KNOWLEDGE_DB_COLLECTION_NAME`, and `TOP_K_VALUE`
+(a positive integer). For scored search the collection must already exist and
+use vectors compatible with the supplied embedding.
+
+`VectorStorageService.getRelevantChunks(text)` remains the text-based search.
+For an existing numeric embedding, inject `QdrantClient` from
+`src/vector-storage/clients/qdrant.client` via `VectorStorageModule` and call
+`search(embedding: number[]): Promise<SearchResponseDto>`. It returns
+`{ chunks: [{ chunk: string, score: number }] }` in Qdrant's result order,
+including an empty array when there are no matches. The client queries the
+default vector and reads the `content` payload stored by `QdrantVectorStore`.
+HTTP failures and malformed responses reject the promise.

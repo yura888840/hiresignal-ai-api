@@ -1,3 +1,4 @@
+import { Test } from '@nestjs/testing';
 import { VectorStorageService } from '../vector-storage/vector-storage.service';
 import { ChunkingService } from './chunking.service';
 import { CleanService } from './clean.service';
@@ -6,11 +7,14 @@ import { MultiformatExtractor } from './extractors/multiformat.extractor';
 
 describe('IngestionService', () => {
     let service: IngestionService;
-    let storageService: jest.Mocked<VectorStorageService>;
-    let chunkingService: jest.Mocked<ChunkingService>;
-    let cleanService: jest.Mocked<CleanService>;
-    let multiFormatExtractor: jest.Mocked<MultiformatExtractor>;
-    let saveDocument: jest.MockedFunction<VectorStorageService['saveDocument']>;
+    let storageService: jest.Mocked<Pick<VectorStorageService, 'saveChunks'>>;
+    let chunkingService: jest.Mocked<
+        Pick<ChunkingService, 'chunkBySizeWithOverlap'>
+    >;
+    let cleanService: jest.Mocked<Pick<CleanService, 'clean'>>;
+    let multiFormatExtractor: jest.Mocked<
+        Pick<MultiformatExtractor, 'extract'>
+    >;
     let saveChunks: jest.MockedFunction<VectorStorageService['saveChunks']>;
     let chunkBySizeWithOverlap: jest.MockedFunction<
         ChunkingService['chunkBySizeWithOverlap']
@@ -18,14 +22,12 @@ describe('IngestionService', () => {
     let clean: jest.MockedFunction<CleanService['clean']>;
     let extract: jest.MockedFunction<MultiformatExtractor['extract']>;
 
-    beforeEach(() => {
-        saveDocument = jest.fn().mockResolvedValue(undefined);
+    beforeEach(async () => {
         saveChunks = jest.fn().mockResolvedValue(undefined);
         chunkBySizeWithOverlap = jest.fn();
         clean = jest.fn();
         extract = jest.fn();
         storageService = {
-            saveDocument,
             saveChunks,
         };
         chunkingService = {
@@ -38,12 +40,19 @@ describe('IngestionService', () => {
             extract,
         };
 
-        service = new IngestionService(
-            storageService,
-            chunkingService,
-            cleanService,
-            multiFormatExtractor,
-        );
+        const module = await Test.createTestingModule({
+            providers: [
+                IngestionService,
+                { provide: VectorStorageService, useValue: storageService },
+                { provide: ChunkingService, useValue: chunkingService },
+                { provide: CleanService, useValue: cleanService },
+                {
+                    provide: MultiformatExtractor,
+                    useValue: multiFormatExtractor,
+                },
+            ],
+        }).compile();
+        service = module.get(IngestionService);
     });
 
     it('extracts, cleans, chunks, and saves an uploaded file', async () => {
