@@ -12,14 +12,23 @@ export class MultiformatExtractor {
         private readonly docxExtractor: DocxExtractor,
     ) {}
 
-    async extract(file: Express.Multer.File): Promise<string> {
+    async extract(file: Express.Multer.File): Promise<string[]> {
         switch (file.mimetype) {
-            case 'text/plain':
-                return this.txtExtractor.extract(file.buffer);
-            case 'application/pdf':
-                return this.pdfExtractor.extract(file.buffer);
-            case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
-                return this.docxExtractor.extract(file.buffer);
+            case 'text/plain': {
+                const result = await this.txtExtractor.extract(file.buffer);
+                return [result];
+            }
+
+            case 'application/pdf': {
+                const result = this.pdfExtractor.extract(file.buffer);
+                return (await result).map(page => page.text);
+            }
+
+            case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': {
+                const result = await this.docxExtractor.extract(file.buffer);
+                return result.split(/\s*—\s*Page\s*\d+\s*—\s*/);
+            }
+
             default:
                 throw new UnsupportedFileFormatException(file.mimetype);
         }

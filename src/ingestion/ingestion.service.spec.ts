@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { Document } from 'langchain';
 import { VectorStorageService } from '../vector-storage/vector-storage.service';
 import { ChunkingService } from './chunking.service';
 import { CleanService } from './clean.service';
@@ -11,7 +12,7 @@ describe('IngestionService', () => {
     let chunkingService: jest.Mocked<
         Pick<ChunkingService, 'chunkBySizeWithOverlap'>
     >;
-    let cleanService: jest.Mocked<Pick<CleanService, 'clean'>>;
+    let cleanService: jest.Mocked<Pick<CleanService, 'cleanTexts'>>;
     let multiFormatExtractor: jest.Mocked<
         Pick<MultiformatExtractor, 'extract'>
     >;
@@ -19,13 +20,13 @@ describe('IngestionService', () => {
     let chunkBySizeWithOverlap: jest.MockedFunction<
         ChunkingService['chunkBySizeWithOverlap']
     >;
-    let clean: jest.MockedFunction<CleanService['clean']>;
+    let cleanTexts: jest.MockedFunction<CleanService['cleanTexts']>;
     let extract: jest.MockedFunction<MultiformatExtractor['extract']>;
 
     beforeEach(async () => {
         saveChunks = jest.fn().mockResolvedValue(undefined);
         chunkBySizeWithOverlap = jest.fn();
-        clean = jest.fn();
+        cleanTexts = jest.fn();
         extract = jest.fn();
         storageService = {
             saveChunks,
@@ -34,7 +35,7 @@ describe('IngestionService', () => {
             chunkBySizeWithOverlap,
         };
         cleanService = {
-            clean,
+            cleanTexts,
         };
         multiFormatExtractor = {
             extract,
@@ -61,16 +62,31 @@ describe('IngestionService', () => {
             mimetype: 'application/pdf',
             buffer: Buffer.from('raw file content'),
         } as Express.Multer.File;
-        const chunks = ['first chunk', 'second chunk'];
-        extract.mockResolvedValue('extracted text');
-        clean.mockResolvedValue('cleaned text');
+        const extractedTexts = ['first page', 'second page'];
+        const cleanedTexts = ['cleaned first page', 'cleaned second page'];
+        const chunks = [
+            new Document({
+                pageContent: 'first chunk',
+                metadata: { docTitle: 'resume.pdf', page: 1 },
+            }),
+            new Document({
+                pageContent: 'second chunk',
+                metadata: { docTitle: 'resume.pdf', page: 2 },
+            }),
+        ];
+        extract.mockResolvedValue(extractedTexts);
+        cleanTexts.mockReturnValue(cleanedTexts);
         chunkBySizeWithOverlap.mockReturnValue(chunks);
 
         await expect(service.ingest(file)).resolves.toBe(chunks.length);
 
         expect(extract).toHaveBeenCalledWith(file);
-        expect(clean).toHaveBeenCalledWith('extracted text');
-        expect(chunkBySizeWithOverlap).toHaveBeenCalledWith('cleaned text');
+        expect(cleanTexts).toHaveBeenCalledWith(extractedTexts);
+        expect(chunkBySizeWithOverlap).toHaveBeenCalledWith(
+            cleanedTexts,
+            'resume.pdf',
+        );
+        expect(saveChunks).toHaveBeenCalledTimes(1);
         expect(saveChunks).toHaveBeenCalledWith(chunks, {
             fileName: 'resume.pdf',
             uploadedAt: expect.any(Date),
@@ -88,7 +104,7 @@ describe('IngestionService', () => {
 
         await expect(service.ingest(file)).rejects.toBe(error);
 
-        expect(clean).not.toHaveBeenCalled();
+        expect(cleanTexts).not.toHaveBeenCalled();
         expect(chunkBySizeWithOverlap).not.toHaveBeenCalled();
         expect(saveChunks).not.toHaveBeenCalled();
     });

@@ -27,7 +27,7 @@ describe('MultiformatExtractor', () => {
         );
     });
 
-    it('routes plain text files to TxtExtractor', async () => {
+    it('returns a plain text file as one extracted page', async () => {
         const buffer = Buffer.from('plain text');
         txtExtract.mockResolvedValue('plain text');
 
@@ -36,36 +36,57 @@ describe('MultiformatExtractor', () => {
                 mimetype: 'text/plain',
                 buffer,
             } as Express.Multer.File),
-        ).resolves.toBe('plain text');
+        ).resolves.toEqual(['plain text']);
         expect(txtExtract).toHaveBeenCalledWith(buffer);
     });
 
-    it('routes PDF files to PdfExtractor', async () => {
+    it('returns PDF page text separately and in document order', async () => {
         const buffer = Buffer.from('pdf content');
-        pdfExtract.mockResolvedValue('pdf text');
+        pdfExtract.mockResolvedValue([
+            { text: 'first page' },
+            { text: 'second page' },
+        ] as Awaited<ReturnType<PdfExtractor['extract']>>);
 
         await expect(
             extractor.extract({
                 mimetype: 'application/pdf',
                 buffer,
             } as Express.Multer.File),
-        ).resolves.toBe('pdf text');
+        ).resolves.toEqual(['first page', 'second page']);
         expect(pdfExtract).toHaveBeenCalledWith(buffer);
     });
 
-    it('routes DOCX files to DocxExtractor', async () => {
+    it('splits DOCX text at page delimiters', async () => {
         const buffer = Buffer.from('docx content');
         const mimetype =
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-        docxExtract.mockResolvedValue('docx text');
+        docxExtract.mockResolvedValue(
+            'first page text — Page 1 — second page text — Page 2 — third page text',
+        );
 
         await expect(
             extractor.extract({
                 mimetype,
                 buffer,
             } as Express.Multer.File),
-        ).resolves.toBe('docx text');
+        ).resolves.toEqual([
+            'first page text',
+            'second page text',
+            'third page text',
+        ]);
         expect(docxExtract).toHaveBeenCalledWith(buffer);
+    });
+
+    it('propagates extraction failures', async () => {
+        const error = new Error('PDF extraction failed');
+        pdfExtract.mockRejectedValue(error);
+
+        await expect(
+            extractor.extract({
+                mimetype: 'application/pdf',
+                buffer: Buffer.from('invalid PDF'),
+            } as Express.Multer.File),
+        ).rejects.toBe(error);
     });
 
     it('rejects unsupported file formats', async () => {

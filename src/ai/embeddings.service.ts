@@ -11,10 +11,9 @@ export class EmbeddingsService {
 
     async getEmbedding(text: string): Promise<number[]> {
         const request = this.geminiMapper.mapToGeminiEmbeddingRequest(text);
-        const geminiResponse = await this.geminiClient.getEmbedding(request);
 
         return this.geminiMapper.mapGeminiEmbeddingResponseToDto(
-            geminiResponse,
+            await this.geminiClient.getEmbedding(request)
         );
     }
 }

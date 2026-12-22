@@ -8,7 +8,9 @@ import { VectorStorageService } from './vector-storage.service';
 describe('VectorStorageService', () => {
     let service: VectorStorageService;
     let addDocuments: jest.MockedFunction<QdrantVectorStore['addDocuments']>;
-    let similaritySearch: jest.MockedFunction<QdrantVectorStore['similaritySearch']>;
+    let similaritySearch: jest.MockedFunction<
+        QdrantVectorStore['similaritySearch']
+    >;
     let scoredSearchSimilar: jest.MockedFunction<
         ScoredQdrantClient['searchSimilar']
     >;
@@ -17,7 +19,9 @@ describe('VectorStorageService', () => {
     beforeEach(async () => {
         addDocuments = jest.fn().mockResolvedValue(undefined);
         similaritySearch = jest.fn();
-        scoredSearchSimilar = jest.fn(async () => ({ chunks: [] }));
+        scoredSearchSimilar = jest.fn(async (_embedding: number[]) => ({
+            chunks: [],
+        }));
         getOrThrow = jest.fn().mockReturnValue('3');
         const module = await Test.createTestingModule({
             providers: [
@@ -52,19 +56,22 @@ describe('VectorStorageService', () => {
         ]);
     });
 
-    it('saves each chunk as a document with the provided metadata', async () => {
-        const metadata = {
-            fileName: 'resume.pdf',
-            uploadedAt: new Date('2026-12-15T12:00:00Z'),
-        };
+    it('forwards chunk documents with their source attribution', async () => {
+        const chunks = [
+            new Document({
+                pageContent: 'first chunk',
+                metadata: { docTitle: 'resume.pdf', page: 1 },
+            }),
+            new Document({
+                pageContent: 'second chunk',
+                metadata: { docTitle: 'resume.pdf', page: 2 },
+            }),
+        ];
 
-        await service.saveChunks(['first chunk', 'second chunk'], metadata);
+        await service.saveChunks(chunks);
 
         expect(addDocuments).toHaveBeenCalledTimes(1);
-        expect(addDocuments).toHaveBeenCalledWith([
-            expect.objectContaining({ pageContent: 'first chunk', metadata }),
-            expect.objectContaining({ pageContent: 'second chunk', metadata }),
-        ]);
+        expect(addDocuments).toHaveBeenCalledWith(chunks);
     });
 
     it('searches with the configured limit and returns document texts in order', async () => {
@@ -73,10 +80,9 @@ describe('VectorStorageService', () => {
             new Document({ pageContent: 'second result', metadata: { id: 2 } }),
         ]);
 
-        await expect(service.getRelevantChunks('search query')).resolves.toEqual([
-            'first result',
-            'second result',
-        ]);
+        await expect(
+            service.getRelevantChunks('search query'),
+        ).resolves.toEqual(['first result', 'second result']);
         expect(getOrThrow).toHaveBeenCalledWith('TOP_K_VALUE');
         expect(similaritySearch).toHaveBeenCalledTimes(1);
         expect(similaritySearch).toHaveBeenCalledWith('search query', 3);
@@ -85,14 +91,18 @@ describe('VectorStorageService', () => {
     it('returns an empty list when the search finds no documents', async () => {
         similaritySearch.mockResolvedValue([]);
 
-        await expect(service.getRelevantChunks('no matches')).resolves.toEqual([]);
+        await expect(service.getRelevantChunks('no matches')).resolves.toEqual(
+            [],
+        );
     });
 
     it('propagates similarity search errors', async () => {
         const error = new Error('search unavailable');
         similaritySearch.mockRejectedValue(error);
 
-        await expect(service.getRelevantChunks('search query')).rejects.toBe(error);
+        await expect(service.getRelevantChunks('search query')).rejects.toBe(
+            error,
+        );
     });
 
     it('returns chunk texts from the Qdrant client', async () => {
@@ -118,7 +128,9 @@ describe('VectorStorageService', () => {
             const result =
                 operation === 'document'
                     ? service.saveDocument('text')
-                    : service.saveChunks(['text']);
+                    : service.saveChunks([
+                          new Document({ pageContent: 'text' }),
+                      ]);
 
             await expect(result).rejects.toBe(error);
         },

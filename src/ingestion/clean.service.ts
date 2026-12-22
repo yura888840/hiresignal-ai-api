@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class CleanService {
-    async clean(text: string): Promise<string> {
+
+    cleanTexts(texts: string[]): string[] {
+        return texts.map((text) => this.clean(text));
+    }
+
+    private clean(text: string): string {
 
         text = this.normalizeLineEndings(text);
         text = this.collapseSpaces(text);

@@ -25,17 +25,8 @@ export class VectorStorageService {
         await this.vectorStore.addDocuments([document]);
     }
 
-    async saveChunks(chunks: string[], metadata: Record<string, any> = {}) {
-        const documents = chunks.map(
-            (chunk) =>
-                new Document({
-                    pageContent: chunk,
-                    metadata: {
-                        ...metadata,
-                    },
-                }),
-        );
-        await this.vectorStore.addDocuments(documents);
+    async saveChunks(chunks: Document[], metadata: Record<string, any> = {}) {
+        await this.vectorStore.addDocuments(chunks);
     }
 
     async getRelevantChunks(request: string): Promise<string[]> {

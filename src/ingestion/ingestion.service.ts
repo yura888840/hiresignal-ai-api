@@ -3,6 +3,7 @@ import { VectorStorageService } from '../vector-storage/vector-storage.service';
 import { ChunkingService } from './chunking.service';
 import { CleanService } from './clean.service';
 import { MultiformatExtractor } from './extractors/multiformat.extractor';
+import { Document } from 'langchain';
 
 @Injectable()
 export class IngestionService {
@@ -14,11 +15,14 @@ export class IngestionService {
     ) {}
 
     async ingest(file: Express.Multer.File): Promise<number> {
-        const text = await this.multiFormatExtractor.extract(file);
-        const cleanedText = await this.cleanService.clean(text);
-        const chunks =
-            await this.chunkingService.chunkBySizeWithOverlap(cleanedText);
-
+        const texts = await this.multiFormatExtractor.extract(file);
+        const cleanedTexts = this.cleanService.cleanTexts(texts);
+        
+        const chunks: Document[] =
+            await this.chunkingService.chunkBySizeWithOverlap(
+                cleanedTexts,
+                file.originalname,
+            );
 
         await this.storageService.saveChunks(chunks, {
             fileName: file.originalname,

@@ -4,6 +4,7 @@ import { Embeddings } from '@langchain/core/embeddings';
 import { QdrantVectorStore } from '@langchain/qdrant';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { Document } from 'langchain';
 import { QdrantClient as ScoredQdrantClient } from '../../../src/vector-storage/clients/qdrant.client';
 import { VectorStorageService } from '../../../src/vector-storage/vector-storage.service';
 
@@ -168,10 +169,17 @@ describe('VectorStorageService local Qdrant HTTP integration', () => {
     });
 
     it('saves and searches synthetic chunks through the Qdrant SDK contract', async () => {
-        await service.saveChunks(
-            ['first synthetic chunk', 'second synthetic chunk'],
-            { source: 'local-test' },
-        );
+        const documents = [
+            new Document({
+                pageContent: 'first synthetic chunk',
+                metadata: { docTitle: 'resume.pdf', page: 1 },
+            }),
+            new Document({
+                pageContent: 'second synthetic chunk',
+                metadata: { docTitle: 'resume.pdf', page: 3 },
+            }),
+        ];
+        await service.saveChunks(documents);
         await expect(
             service.getRelevantChunks('synthetic query'),
         ).resolves.toEqual(['first synthetic chunk']);
@@ -197,6 +205,12 @@ describe('VectorStorageService local Qdrant HTTP integration', () => {
         expect(JSON.parse(queryRequest.body)).toEqual(
             expect.objectContaining({ limit: 1 }),
         );
+
+        expect(storedPoints).toHaveLength(2);
+        expect(storedPoints.map((point) => point.payload['metadata'])).toEqual([
+            { docTitle: 'resume.pdf', page: 1 },
+            { docTitle: 'resume.pdf', page: 3 },
+        ]);
     });
 });
 
