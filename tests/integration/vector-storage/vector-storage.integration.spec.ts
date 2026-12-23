@@ -4,7 +4,8 @@ import { Embeddings } from '@langchain/core/embeddings';
 import { QdrantVectorStore } from '@langchain/qdrant';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { Document } from 'langchain';
+import { DocumentChunk } from '../../../src/ingestion/models/document-chunk.model';
+import { SourceMetadata } from '../../../src/ingestion/models/source-metadata.model';
 import { QdrantClient as ScoredQdrantClient } from '../../../src/vector-storage/clients/qdrant.client';
 import { VectorStorageService } from '../../../src/vector-storage/vector-storage.service';
 
@@ -170,14 +171,14 @@ describe('VectorStorageService local Qdrant HTTP integration', () => {
 
     it('saves and searches synthetic chunks through the Qdrant SDK contract', async () => {
         const documents = [
-            new Document({
-                pageContent: 'first synthetic chunk',
-                metadata: { docTitle: 'resume.pdf', page: 1 },
-            }),
-            new Document({
-                pageContent: 'second synthetic chunk',
-                metadata: { docTitle: 'resume.pdf', page: 3 },
-            }),
+            new DocumentChunk(
+                'first synthetic chunk',
+                new SourceMetadata('resume.pdf', 1),
+            ),
+            new DocumentChunk(
+                'second synthetic chunk',
+                new SourceMetadata('resume.pdf', 3),
+            ),
         ];
         await service.saveChunks(documents);
         await expect(
@@ -208,8 +209,14 @@ describe('VectorStorageService local Qdrant HTTP integration', () => {
 
         expect(storedPoints).toHaveLength(2);
         expect(storedPoints.map((point) => point.payload['metadata'])).toEqual([
-            { docTitle: 'resume.pdf', page: 1 },
-            { docTitle: 'resume.pdf', page: 3 },
+            {
+                docTitle: 'resume.pdf',
+                pageNumber: 1,
+            },
+            {
+                docTitle: 'resume.pdf',
+                pageNumber: 3,
+            },
         ]);
     });
 });

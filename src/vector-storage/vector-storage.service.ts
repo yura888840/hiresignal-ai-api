@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { QdrantVectorStore } from '@langchain/qdrant';
 import { Document } from 'langchain';
+import { DocumentChunk } from '../ingestion/models/document-chunk.model';
 import { ConfigService } from '@nestjs/config';
 import { DocumentInterface } from '@langchain/core/documents';
 import { QdrantClient as ScoredQdrantClient } from './clients/qdrant.client';
@@ -25,8 +26,23 @@ export class VectorStorageService {
         await this.vectorStore.addDocuments([document]);
     }
 
-    async saveChunks(chunks: Document[], metadata: Record<string, any> = {}) {
-        await this.vectorStore.addDocuments(chunks);
+    async saveChunks(
+        chunks: DocumentChunk[],
+        metadata: Record<string, any> = {},
+    ) {
+        const documents = chunks.map((chunk) => {
+            return new Document({
+                pageContent: chunk.content,
+                metadata: {
+                    docTitle: chunk.source.documentName,
+                    ...(chunk.source.pageNumber !== undefined && {
+                        pageNumber: chunk.source.pageNumber,
+                    }),
+                    ...metadata,
+                },
+            });
+        });
+        await this.vectorStore.addDocuments(documents);
     }
 
     async getRelevantChunks(request: string): Promise<string[]> {

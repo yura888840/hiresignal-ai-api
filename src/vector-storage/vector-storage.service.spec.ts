@@ -4,6 +4,8 @@ import { Test } from '@nestjs/testing';
 import { Document } from 'langchain';
 import { QdrantClient as ScoredQdrantClient } from './clients/qdrant.client';
 import { VectorStorageService } from './vector-storage.service';
+import { DocumentChunk } from '../ingestion/models/document-chunk.model';
+import { SourceMetadata } from '../ingestion/models/source-metadata.model';
 
 describe('VectorStorageService', () => {
     let service: VectorStorageService;
@@ -56,22 +58,71 @@ describe('VectorStorageService', () => {
         ]);
     });
 
-    it('forwards chunk documents with their source attribution', async () => {
+    it('lets caller metadata override source metadata', async () => {
         const chunks = [
-            new Document({
-                pageContent: 'first chunk',
-                metadata: { docTitle: 'resume.pdf', page: 1 },
-            }),
-            new Document({
-                pageContent: 'second chunk',
-                metadata: { docTitle: 'resume.pdf', page: 2 },
-            }),
+            new DocumentChunk(
+                'first chunk',
+                new SourceMetadata('resume.pdf', 8),
+            ),
+            new DocumentChunk('second chunk', new SourceMetadata('notes.txt')),
         ];
 
-        await service.saveChunks(chunks);
+        await service.saveChunks(chunks, {
+            batch: 'upload',
+            page: 99,
+            pageNumber: 99,
+            documentName: 'override',
+            docTitle: 'custom title',
+        });
 
         expect(addDocuments).toHaveBeenCalledTimes(1);
-        expect(addDocuments).toHaveBeenCalledWith(chunks);
+        expect(addDocuments).toHaveBeenCalledWith([
+            expect.objectContaining({
+                pageContent: 'first chunk',
+                metadata: {
+                    batch: 'upload',
+                    documentName: 'override',
+                    pageNumber: 99,
+                    docTitle: 'custom title',
+                    page: 99,
+                },
+            }),
+            expect.objectContaining({
+                pageContent: 'second chunk',
+                metadata: {
+                    batch: 'upload',
+                    documentName: 'override',
+                    pageNumber: 99,
+                    docTitle: 'custom title',
+                    page: 99,
+                },
+            }),
+        ]);
+    });
+
+    it('includes a defined page number and omits an undefined page number', async () => {
+        await service.saveChunks(
+            [
+                new DocumentChunk('first', new SourceMetadata('resume.pdf', 0)),
+                new DocumentChunk('second', new SourceMetadata('notes.txt')),
+            ],
+            { batch: 'upload' },
+        );
+
+        expect(addDocuments).toHaveBeenCalledWith([
+            expect.objectContaining({
+                pageContent: 'first',
+                metadata: {
+                    docTitle: 'resume.pdf',
+                    pageNumber: 0,
+                    batch: 'upload',
+                },
+            }),
+            expect.objectContaining({
+                pageContent: 'second',
+                metadata: { docTitle: 'notes.txt', batch: 'upload' },
+            }),
+        ]);
     });
 
     it('searches with the configured limit and returns document texts in order', async () => {
@@ -129,7 +180,10 @@ describe('VectorStorageService', () => {
                 operation === 'document'
                     ? service.saveDocument('text')
                     : service.saveChunks([
-                          new Document({ pageContent: 'text' }),
+                          new DocumentChunk(
+                              'text',
+                              new SourceMetadata('resume.txt'),
+                          ),
                       ]);
 
             await expect(result).rejects.toBe(error);

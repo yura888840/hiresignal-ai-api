@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ConfigurationException } from '../exceptions/types/configuration.exception';
-import { Document } from 'langchain';
+import { DocumentChunk } from './models/document-chunk.model';
+import { DocumentPart } from './models/document-part.model';
 
 @Injectable()
 export class ChunkingService {
     private readonly chunkSize: number;
     private readonly overlap: number;
+
     constructor(private readonly configService: ConfigService) {
         this.chunkSize = Number(this.configService.get('CHUNK_SIZE_IN_WORDS'));
         this.overlap = Number(this.configService.get('CHUNK_OVERLAP_IN_WORDS'));
@@ -18,26 +20,25 @@ export class ChunkingService {
         }
     }
 
-    chunkBySizeWithOverlap(texts: string[], fileName: string): Document[] {
-        const chunks: Document[] = [];
+    chunkBySizeWithOverlap(texts: DocumentPart[]): DocumentChunk[] {
+        const chunks: DocumentChunk[] = [];
 
-        for (let i = 0; i < texts.length; i++) {
-            const text = texts[i];
+        for (const documentPart of texts) {
+            const text = documentPart.content;
 
             if (!text || text.trim() === '') {
                 continue;
             }
 
             const textParts = this.chunkOneTextBySizeWithOverlap(text);
+
             for (const part of textParts) {
-                const chunk = new Document({
-                    pageContent: part,
-                    metadata: {
-                        docTitle: fileName,
-                        page: i + 1,
-                    },
-                });
-                chunks.push(chunk);
+                const chunkWithSourceAttribution = new DocumentChunk(
+                    part,
+                    documentPart.sourceMetadata,
+                );
+
+                chunks.push(chunkWithSourceAttribution);
             }
         }
         return chunks;

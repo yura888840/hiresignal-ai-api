@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
-
+import { DocumentPart } from './models/document-part.model';
 @Injectable()
 export class CleanService {
-
-    cleanTexts(texts: string[]): string[] {
-        return texts.map((text) => this.clean(text));
+    cleanTexts(texts: DocumentPart[]): void {
+        texts.forEach((text: DocumentPart) => {
+            text.content = this.clean(text.content);
+        });
     }
 
     private clean(text: string): string {
-
         text = this.normalizeLineEndings(text);
         text = this.collapseSpaces(text);
         text = this.removePdfPageHeader(text);
