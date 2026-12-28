@@ -16,6 +16,16 @@ employer-to-candidate-interests
 
 for create and read methods, request DTOs for methods with bodies, and leave ID-only actions unchanged. 
 
+Implementing tests :
+
+Integration tests are located under test/ folder
+Each sub- folder inside it represents one controller
+
+Each describe section in test should represent one operation of CRUD
+Implement positive scenarious first. After - implement negative scenarious, which covering main functionality
+
+If you have to adjust controller, or something outside tests - please ask first
+
 ## API DTOs
 
 Each module keeps its request and response DTOs and mapper in its `dto/`
