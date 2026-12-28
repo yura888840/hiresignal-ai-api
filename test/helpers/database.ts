@@ -63,10 +63,10 @@ export class DatabaseTestContext {
                     UsersModule,
                     CVsModule,
                     CandidatesModule,
-                    // EmployersModule,
-                    // JobPositionsModule,
-                    // JobApplicationsModule,
-                    // CandidateInterestModuleModule,
+                    EmployersModule,
+                    JobPositionsModule,
+                    JobApplicationsModule,
+                    CandidateInterestModuleModule,
                 ],
             }).compile();
 
@@ -116,25 +116,25 @@ export class DatabaseTestContext {
         });
     }
 
-    // async employer(): Promise<Employer> {
-    //     const user = await this.user();
-    //     return this.db.getRepository(Employer).save({
-    //         user,
-    //         verificationStatus: EmploerVerificiationStatus.PENDING_VERIFICATION,
-    //     });
-    // }
+    async employer(): Promise<Employer> {
+        const user = await this.user();
+        return this.db.getRepository(Employer).save({
+            user,
+            verificationStatus: EmploerVerificiationStatus.PENDING_VERIFICATION,
+        });
+    }
 
-    // async position(employer: Employer): Promise<JobPosition> {
-    //     return this.db.getRepository(JobPosition).save({
-    //         employer_id: employer.id,
-    //         title: 'Engineer',
-    //         desc: 'Description',
-    //         location: 'Remote',
-    //         salary: '100',
-    //         requirements: 'TypeScript',
-    //         approved: false,
-    //     });
-    // }
+    async position(employer: Employer): Promise<JobPosition> {
+        return this.db.getRepository(JobPosition).save({
+            employer_id: employer.id,
+            title: 'Engineer',
+            desc: 'Description',
+            location: 'Remote',
+            salary: '100',
+            requirements: 'TypeScript',
+            approved: false,
+        });
+    }
 
     async candidateAndCv(
         user: User,

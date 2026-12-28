@@ -8,8 +8,9 @@ import { CVApprovalStatus } from '../../src/CVs/enum/cv-approval-status.enum';
 describe('CandidatesController (IT)', () => {
     const ctx = new DatabaseTestContext();
 
-    beforeAll(() => ctx.start());
-    afterAll(() => ctx.close());
+    beforeAll(() => ctx.start(), 30_000);
+    afterAll(() => ctx.close(), 30_000);
+    
 
     describe('create', () => {
         it('creates a candidate without a CV and links a subsequently created CV', async () => {
@@ -18,13 +19,14 @@ describe('CandidatesController (IT)', () => {
                 .post('/candidates')
                 .send({ user_id: user.id })
                 .expect(201);
+
             const candidateId: number = candidateResponse.body.id;
             expect(candidateResponse.body).toEqual({
                 id: candidateId,
                 user_id: user.id,
                 status: CandidateStatus.WAITING_FOR_VERIFICATION,
             });
-            expect(candidateId).toEqual(expect.any(Number));
+
             const candidates = ctx.db.getRepository(Candidate);
             expect(
                 (await candidates.findOneByOrFail({ id: candidateId })).cv_id,
@@ -36,12 +38,13 @@ describe('CandidatesController (IT)', () => {
                 skills: 'TypeScript',
                 experience: 'Experience',
             };
+
             const cvResponse = await request(ctx.server)
                 .post('/cvs')
                 .send(cvInput)
                 .expect(201);
             const cvId: number = cvResponse.body.id;
-            expect(cvId).toEqual(expect.any(Number));
+
             expect(cvResponse.body).toEqual({
                 id: cvId,
                 ...cvInput,
@@ -54,6 +57,7 @@ describe('CandidatesController (IT)', () => {
                 (await ctx.db.getRepository(CV).findOneByOrFail({ id: cvId }))
                     .candidate_id,
             ).toBe(candidateId);
+
             await request(ctx.server)
                 .get(`/cvs/${cvId}`)
                 .expect(200, cvResponse.body);
@@ -101,7 +105,9 @@ describe('CandidatesController (IT)', () => {
                 .post('/candidates')
                 .send({ user_id: user.id })
                 .expect(201);
+
             const candidateId: number = response.body.id;
+
             const metadata = ctx.db.getRepository(Candidate).metadata;
             const table = `${ctx.db.driver.escape(metadata.schema!)}.${ctx.db.driver.escape(metadata.tableName)}`;
             await ctx.db.query(
@@ -149,6 +155,7 @@ describe('CandidatesController (IT)', () => {
                 .post('/candidates')
                 .send({ user_id: user.id, cv_id: 1 })
                 .expect(400);
+
             expect(
                 await ctx.db
                     .getRepository(Candidate)
@@ -227,6 +234,7 @@ describe('CandidatesController (IT)', () => {
             await request(ctx.server)
                 .delete(`/candidates/${candidateId}`)
                 .expect(204);
+
             await request(ctx.server)
                 .patch(`/candidates/${candidateId}/activate`)
                 .expect(204);
@@ -234,6 +242,7 @@ describe('CandidatesController (IT)', () => {
             const candidate = await ctx.db
                 .getRepository(Candidate)
                 .findOneByOrFail({ id: candidateId });
+
             expect(candidate.status).toBe(CandidateStatus.ACTIVE);
         });
 

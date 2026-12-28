@@ -16,7 +16,10 @@ export class EmployersRepository {
     }
 
     async findAllActive(): Promise<Employer[]> {
-        return this.repository.findBy({ verificationStatus: EmploerVerificiationStatus.CONFIRMED });
+        return this.repository.find({
+            where: { verificationStatus: EmploerVerificiationStatus.CONFIRMED },
+            relations: { user: true },
+        });
     }
 
     async findById(id: number): Promise<Employer | null> {

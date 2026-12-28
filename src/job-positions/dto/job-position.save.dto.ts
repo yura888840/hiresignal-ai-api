@@ -1,10 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Length, MaxLength, Validate } from 'class-validator';
+import { IsInt, IsPositive, IsString, Length, MaxLength, Validate } from 'class-validator';
 import { SalaryValidator } from '../validation/salary.validator';
 import { EmployerValidator } from '../validation/employer.validator';
 
 export class JobPositionSaveDto {
   @ApiProperty({ required: true, type: Number })
+  @IsInt()
+  @IsPositive()
   @Validate(EmployerValidator, {
     message: "The user should be specified Employer, or user must be an ADMIN"
   })

@@ -16,15 +16,33 @@ employer-to-candidate-interests
 
 for create and read methods, request DTOs for methods with bodies, and leave ID-only actions unchanged. 
 
-Implementing tests :
+## Integration tests
 
-Integration tests are located under test/ folder
-Each sub- folder inside it represents one controller
+Use `test/users/users.integration-spec.ts` as the starting example. Place
+integration tests in `test/<controller>/`, with a `*.integration-spec.ts` file
+for each controller.
 
-Each describe section in test should represent one operation of CRUD
-Implement positive scenarious first. After - implement negative scenarious, which covering main functionality
-
-If you have to adjust controller, or something outside tests - please ask first
+- Group tests by operation in separate `describe` sections (create, read,
+  update, delete, and any controller-specific actions). Put positive scenarios
+  before negative scenarios within each section.
+- Exercise controller routes with Supertest and assert the HTTP status and
+  response DTO. For writes, also verify the persisted state and preserved
+  relationships; for deletes or deactivation, verify the resulting state.
+- Cover meaningful invalid inputs and missing records. Check actual DTO
+  validation and controller behavior rather than assuming TypeScript types or
+  Swagger annotations validate requests.
+- Make tests independent: create their prerequisites within each test, reuse
+  existing setup and fixtures, clean up safely, and close the application.
+  Avoid depending on the order or data left by other tests.
+- Test the intended contract, not an accidental 500 response. Report a
+  suspected application defect rather than changing the expected outcome to
+  make a test pass. An intentionally induced failure, such as a rollback test,
+  should explain the expected error and assert the resulting state.
+- Ask before changing a controller or any code outside tests. Preserve
+  unrelated tests and existing work.
+- Run the targeted integration spec and relevant lint checks. Report actual
+  results, setup blockers, and any production defects; do not claim blocked
+  tests passed.
 
 ## API DTOs
 

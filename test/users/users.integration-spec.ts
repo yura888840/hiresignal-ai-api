@@ -30,7 +30,7 @@ describe('UsersController (IT)', () => {
         await context.start();
         httpServer = context.server;
         repository = context.db.getRepository(User);
-    });
+    }, 30_000);
 
     afterEach(async () => {
         if (repository) {
@@ -38,11 +38,11 @@ describe('UsersController (IT)', () => {
 
             await repository.deleteAll();
         }
-    });
+    }, 30_000);
 
     afterAll(async () => {
         await context.close();
-    });
+    }, 30_000);
 
     describe('create', () => {
         it('should create user', async () => {

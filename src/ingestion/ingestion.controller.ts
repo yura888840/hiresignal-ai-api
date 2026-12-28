@@ -3,6 +3,7 @@ import {
     Post,
     UseInterceptors,
     UploadedFile,
+    ParseFilePipe,
 } from '@nestjs/common';
 import { UploadDocumentResponseDto } from './dto/upload-document-response.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -15,7 +16,13 @@ export class IngestionController {
     constructor(private readonly ingestionService: IngestionService) {}
 
     @Post('upload')
-    @UseInterceptors(FileInterceptor('file'))
+    @UseInterceptors(
+        FileInterceptor('file', {
+            limits: {
+                fileSize: 10 * 1024 * 1024,
+            },
+        }),
+    )
     @ApiConsumes('multipart/form-data')
     @ApiBody({
         schema: {
@@ -31,7 +38,7 @@ export class IngestionController {
     })
     @ApiCreatedResponse({ type: UploadDocumentResponseDto })
     async upload_document(
-        @UploadedFile() file: Express.Multer.File,
+        @UploadedFile(new ParseFilePipe()) file: Express.Multer.File,
     ): Promise<UploadDocumentResponseDto> {
         const chunksCreated = await this.ingestionService.ingest(file);
 
