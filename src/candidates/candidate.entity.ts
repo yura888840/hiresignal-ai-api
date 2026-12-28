@@ -18,14 +18,14 @@ export class Candidate {
     })
     user: User;
 
-    @Column({name: 'cv_id'})
-    cv_id: number;
+    @Column({name: 'cv_id', type: 'int', nullable: true})
+    cv_id: number | null;
 
     @OneToOne(() => CV, {nullable: true})
     @JoinColumn({ 
         name: 'cv_id' 
     })
-    cv: CV;
+    cv: CV | null;
 
     @Column({ type: 'enum', enum: CandidateStatus })
     status: CandidateStatus;

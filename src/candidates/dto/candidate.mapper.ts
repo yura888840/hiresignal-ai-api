@@ -1,5 +1,4 @@
-import { Injectable } from '@nestjs/common';
-import { CV } from '../../CVs/cv.entity';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { User } from '../../users/user.entity';
 import { Candidate } from '../candidate.entity';
 import { CandidateDto } from './candidate.dto';
@@ -21,17 +20,16 @@ export class CandidateMapper {
   }
 
   mapDtoToEntity(dto: CandidateSaveDto): Candidate {
+    if (dto.cv_id != null) {
+      throw new BadRequestException('Create a CV for the candidate after creating the candidate');
+    }
+
     const entity = new Candidate();
 
     entity.user_id = dto.user_id;
-    // entity.cv_id = dto.cv_id;
     const user = new User();
     user.id = dto.user_id;
     entity.user = user;
-
-    const cv = new CV();
-    // cv.id = dto.cv_id;
-    entity.cv = cv;
 
     if (dto.status !== undefined) entity.status = dto.status;
     return entity;

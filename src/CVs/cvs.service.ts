@@ -18,7 +18,7 @@ export class CVsService {
       throw new CandidateIsNotValidForCVException(cv.candidate_id, cv.id);
     }
 
-    const saved: CV = await this.repository.save(cv);
+    const saved: CV = await this.repository.createAndLink(cv);
     this.logger.log(`CV created: id ${saved.id}`);
 
     return saved;

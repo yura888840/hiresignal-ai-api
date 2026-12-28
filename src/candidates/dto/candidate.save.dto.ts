@@ -8,7 +8,7 @@ export class CandidateSaveDto {
   @IsPositive()
   user_id: number;
 
-  @ApiProperty()
+  @ApiProperty({ required: false, deprecated: true, description: 'Do not provide on creation; create a CV for the candidate instead' })
   @IsOptional()
   @IsInt()
   @IsPositive()
