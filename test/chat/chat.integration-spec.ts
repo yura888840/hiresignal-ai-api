@@ -73,26 +73,37 @@ describe('ChatController (IT)', () => {
         });
 
         it.each([
-            ['missing message', {}],
-            ['empty message', { message: '' }],
-            ['non-string message', { message: 123 }],
-            ['unknown property', { message: 'hello', extra: true }],
-        ])('should reject a request with %s', async (_description, body) => {
-            const response = await request(httpServer)
-                .post(RESOURCE_NAME)
-                .send(body)
-                .expect(HttpStatus.BAD_REQUEST);
+            ['missing message', {}, 'message should not be empty'],
+            ['empty message', { message: '' }, 'message should not be empty'],
+            [
+                'non-string message',
+                { message: 123 },
+                'message must be a string',
+            ],
+            [
+                'unknown property',
+                { message: 'hello', extra: true },
+                'property extra should not exist',
+            ],
+        ])(
+            'should reject a request with %s',
+            async (_description, body, message) => {
+                const response = await request(httpServer)
+                    .post(RESOURCE_NAME)
+                    .send(body)
+                    .expect(HttpStatus.BAD_REQUEST);
 
-            expect(response.body).toEqual(
-                expect.objectContaining({
-                    statusCode: HttpStatus.BAD_REQUEST,
-                    message: expect.any(Array),
-                }),
-            );
-            expect(embeddings.getEmbedding).not.toHaveBeenCalled();
-            expect(storage.searchSimilar).not.toHaveBeenCalled();
-            expect(ai.generateResponse).not.toHaveBeenCalled();
-        });
+                expect(response.body).toEqual(
+                    expect.objectContaining({
+                        statusCode: HttpStatus.BAD_REQUEST,
+                        message: expect.arrayContaining([message]),
+                    }),
+                );
+                expect(embeddings.getEmbedding).not.toHaveBeenCalled();
+                expect(storage.searchSimilar).not.toHaveBeenCalled();
+                expect(ai.generateResponse).not.toHaveBeenCalled();
+            },
+        );
 
         it('should return an error when the embedding provider fails', async () => {
             embeddings.getEmbedding.mockRejectedValue(

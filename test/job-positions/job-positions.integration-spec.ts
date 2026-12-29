@@ -70,15 +70,27 @@ describe('JobPositionsController (IT)', () => {
 
         it('rejects invalid fields', async () => {
             const owner = await employer();
-            for (const fields of [
-                { ...input(owner.id), title: 'x' },
-                { ...input(owner.id), desc: 'short' },
-                { ...input(owner.id), salary: '0' },
+            for (const [fields, message] of [
+                [
+                    { ...input(owner.id), title: 'x' },
+                    'title must be longer than or equal to 2 characters',
+                ],
+                [
+                    { ...input(owner.id), desc: 'short' },
+                    'desc must be longer than or equal to 100 characters',
+                ],
+                [
+                    { ...input(owner.id), salary: '0' },
+                    'Salary must be greater than zero',
+                ],
             ]) {
                 await request(ctx.server)
                     .post(path)
                     .send(fields)
-                    .expect(HttpStatus.BAD_REQUEST);
+                    .expect(HttpStatus.BAD_REQUEST)
+                    .expect(({ body }) =>
+                        expect(body.message).toContain(message),
+                    );
             }
             expect(await ctx.db.getRepository(JobPosition).count()).toBe(0);
         });
@@ -89,7 +101,12 @@ describe('JobPositionsController (IT)', () => {
             await request(ctx.server)
                 .post(path)
                 .send(withoutEmployer)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toContain(
+                        'employer_id must be an integer number',
+                    ),
+                );
             expect(await ctx.db.getRepository(JobPosition).count()).toBe(0);
         });
 
@@ -98,7 +115,14 @@ describe('JobPositionsController (IT)', () => {
                 await request(ctx.server)
                     .post(path)
                     .send({ ...input(1), employer_id: employerId })
-                    .expect(HttpStatus.BAD_REQUEST);
+                    .expect(HttpStatus.BAD_REQUEST)
+                    .expect(({ body }) =>
+                        expect(body.message).toContain(
+                            typeof employerId === 'string' || employerId === 1.5
+                                ? 'employer_id must be an integer number'
+                                : 'employer_id must be a positive number',
+                        ),
+                    );
             }
             expect(await ctx.db.getRepository(JobPosition).count()).toBe(0);
         });
@@ -136,10 +160,20 @@ describe('JobPositionsController (IT)', () => {
         it('rejects malformed IDs and returns 404 for a missing position', async () => {
             await request(ctx.server)
                 .get(`${path}/nope`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .get(`${path}/${missingId}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `JobPosition with id ${missingId} not found`,
+                    ),
+                );
         });
     });
 
@@ -166,20 +200,39 @@ describe('JobPositionsController (IT)', () => {
 
         it('rejects invalid fields and unknown IDs', async () => {
             const saved = await position();
-            for (const body of [{ title: 'x' }, { employer_id: 1 }]) {
+            for (const [inputBody, message] of [
+                [
+                    { title: 'x' },
+                    'title must be longer than or equal to 2 characters',
+                ],
+                [{ employer_id: 1 }, 'property employer_id should not exist'],
+            ]) {
                 await request(ctx.server)
                     .patch(`${path}/${saved.id}`)
-                    .send(body)
-                    .expect(HttpStatus.BAD_REQUEST);
+                    .send(inputBody)
+                    .expect(HttpStatus.BAD_REQUEST)
+                    .expect(({ body }) =>
+                        expect(body.message).toContain(message),
+                    );
             }
             await request(ctx.server)
                 .patch(`${path}/nope`)
                 .send({ title: 'New title' })
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .patch(`${path}/${missingId}`)
                 .send({ title: 'New title' })
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `JobPosition with id ${missingId} not found`,
+                    ),
+                );
             expect(
                 await ctx.db
                     .getRepository(JobPosition)
@@ -204,10 +257,20 @@ describe('JobPositionsController (IT)', () => {
         it('rejects malformed IDs and returns 404 for missing positions', async () => {
             await request(ctx.server)
                 .patch(`${path}/nope/approve`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .patch(`${path}/${missingId}/approve`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `JobPosition with id ${missingId} not found`,
+                    ),
+                );
         });
     });
 
@@ -229,16 +292,31 @@ describe('JobPositionsController (IT)', () => {
             ).toBe(true);
             await request(ctx.server)
                 .get(`${path}/${saved.id}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `JobPosition with id ${saved.id} not found`,
+                    ),
+                );
         });
 
         it('rejects malformed IDs and returns 404 for missing positions', async () => {
             await request(ctx.server)
                 .delete(`${path}/nope`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .delete(`${path}/${missingId}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `JobPosition with id ${missingId} not found`,
+                    ),
+                );
         });
     });
 });

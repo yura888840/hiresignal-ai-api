@@ -80,7 +80,10 @@ describe('IngestionController (IT)', () => {
                 .expect(HttpStatus.BAD_REQUEST);
 
             expect(response.body).toEqual(
-                expect.objectContaining({ statusCode: HttpStatus.BAD_REQUEST }),
+                expect.objectContaining({
+                    statusCode: HttpStatus.BAD_REQUEST,
+                    message: 'File is required',
+                }),
             );
             expect(ingestion.ingest).not.toHaveBeenCalled();
         });
@@ -92,7 +95,10 @@ describe('IngestionController (IT)', () => {
                 .expect(HttpStatus.BAD_REQUEST);
 
             expect(response.body).toEqual(
-                expect.objectContaining({ statusCode: HttpStatus.BAD_REQUEST }),
+                expect.objectContaining({
+                    statusCode: HttpStatus.BAD_REQUEST,
+                    message: 'Unexpected file field - other',
+                }),
             );
             expect(ingestion.ingest).not.toHaveBeenCalled();
         });

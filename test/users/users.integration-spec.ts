@@ -82,8 +82,9 @@ describe('UsersController (IT)', () => {
                 .expect(HttpStatus.BAD_REQUEST);
 
             expect(response.body.message).toEqual(
-                expect.arrayContaining([expect.stringContaining('email')]),
+                expect.arrayContaining(['email must be an email']),
             );
+            expect(await repository.count()).toBe(0);
         });
     });
 
@@ -131,7 +132,12 @@ describe('UsersController (IT)', () => {
         it('should return 404 for an unknown user id', async () => {
             await request(httpServer)
                 .get(`${RESOURCE_NAME}/2147483647`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'User with id 2147483647 not found',
+                    ),
+                );
         });
     });
 
@@ -172,7 +178,12 @@ describe('UsersController (IT)', () => {
 
             await request(httpServer)
                 .get(`${RESOURCE_NAME}/${created.body.id}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `User with id ${created.body.id} not found`,
+                    ),
+                );
         });
 
         it('should restore an inactive user', async () => {
@@ -227,7 +238,16 @@ describe('UsersController (IT)', () => {
 
             await request(httpServer)
                 .patch(`${RESOURCE_NAME}/${created.body.id}/set-role/UNKNOWN`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (enum string is expected)',
+                    ),
+                );
+            expect(
+                (await repository.findOneByOrFail({ id: created.body.id }))
+                    .role,
+            ).toBe(UserRole.CANDIDATE);
         });
     });
 });

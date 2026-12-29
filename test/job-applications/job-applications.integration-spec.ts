@@ -89,16 +89,35 @@ describe('JobApplicationController (IT)', () => {
         });
 
         it('rejects invalid IDs, statuses and missing fields', async () => {
-            for (const body of [
-                { cv_id: '1', position_id: 1, status: Status.APPLIED },
-                { cv_id: 1, position_id: 0, status: Status.APPLIED },
-                { cv_id: 1, position_id: 1, status: 'invalid' },
-                { cv_id: 1, position_id: 1 },
+            for (const [inputBody, message] of [
+                [
+                    { cv_id: '1', position_id: 1, status: Status.APPLIED },
+                    'cv_id must be an integer number',
+                ],
+                [
+                    { cv_id: 1, position_id: 0, status: Status.APPLIED },
+                    'position_id must be a positive number',
+                ],
+                [
+                    { cv_id: 1, position_id: 1, status: 'invalid' },
+                    'status must be one of the following values',
+                ],
+                [
+                    { cv_id: 1, position_id: 1 },
+                    'status must be one of the following values',
+                ],
             ])
                 await request(ctx.server)
                     .post(path)
-                    .send(body)
-                    .expect(HttpStatus.BAD_REQUEST);
+                    .send(inputBody)
+                    .expect(HttpStatus.BAD_REQUEST)
+                    .expect(({ body }) =>
+                        expect(body.message).toEqual(
+                            expect.arrayContaining([
+                                expect.stringContaining(message),
+                            ]),
+                        ),
+                    );
 
             expect(await ctx.db.getRepository(JobApplication).count()).toBe(0);
         });
@@ -172,15 +191,30 @@ describe('JobApplicationController (IT)', () => {
         it('rejects malformed IDs and returns 404 for a missing application', async () => {
             await request(ctx.server)
                 .get(`${path}/nope`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
 
             await request(ctx.server)
                 .get(`${path}/employer/nope`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
 
             await request(ctx.server)
                 .get(`${path}/${missingId}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `JobApplication with id ${missingId} not found`,
+                    ),
+                );
 
             expect(
                 (
@@ -217,33 +251,60 @@ describe('JobApplicationController (IT)', () => {
         });
 
         it('rejects invalid bodies and unknown IDs', async () => {
-            const { application } = await fixture();
+            const { application, cvId, position } = await fixture();
 
-            for (const body of [
-                {},
-                { status: 'invalid' },
-                { status: Status.APPLIED, cv_id: 1 },
+            for (const [inputBody, message] of [
+                [{}, 'status must be one of the following values'],
+                [
+                    { status: 'invalid' },
+                    'status must be one of the following values',
+                ],
+                [
+                    { status: Status.APPLIED, cv_id: 1 },
+                    'property cv_id should not exist',
+                ],
             ]) {
                 await request(ctx.server)
                     .patch(`${path}/${application.id}`)
-                    .send(body)
-                    .expect(HttpStatus.BAD_REQUEST);
+                    .send(inputBody)
+                    .expect(HttpStatus.BAD_REQUEST)
+                    .expect(({ body }) =>
+                        expect(body.message).toEqual(
+                            expect.arrayContaining([
+                                expect.stringContaining(message),
+                            ]),
+                        ),
+                    );
             }
             await request(ctx.server)
                 .patch(`${path}/nope`)
                 .send({ status: Status.APPLIED })
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
 
             await request(ctx.server)
                 .patch(`${path}/${missingId}`)
                 .send({ status: Status.APPLIED })
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `JobApplication with id ${missingId} not found`,
+                    ),
+                );
 
             expect(
                 await ctx.db
                     .getRepository(JobApplication)
                     .findOneByOrFail({ id: application.id }),
-            ).toMatchObject({ status: Status.DRAFT });
+            ).toMatchObject({
+                status: Status.DRAFT,
+                cv_id: cvId,
+                position_id: position.id,
+            });
         });
     });
 
@@ -279,10 +340,20 @@ describe('JobApplicationController (IT)', () => {
         it('rejects malformed IDs and returns 404 for missing applications', async () => {
             await request(ctx.server)
                 .patch(`${path}/nope/approve`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .patch(`${path}/${missingId}/approve`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `JobApplication with id ${missingId} not found`,
+                    ),
+                );
         });
     });
 
@@ -311,17 +382,32 @@ describe('JobApplicationController (IT)', () => {
 
             await request(ctx.server)
                 .get(`${path}/${application.id}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `JobApplication with id ${application.id} not found`,
+                    ),
+                );
         });
 
         it('rejects malformed IDs and returns 404 for missing applications', async () => {
             await request(ctx.server)
                 .delete(`${path}/nope`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
 
             await request(ctx.server)
                 .delete(`${path}/${missingId}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `JobApplication with id ${missingId} not found`,
+                    ),
+                );
         });
     });
 });

@@ -75,16 +75,31 @@ describe('CandidateInterestController (IT)', () => {
         });
 
         it('rejects invalid IDs, missing fields and non-boolean activity', async () => {
-            for (const body of [
-                { employer_id: '1', cv_id: 1, isActive: true },
-                { employer_id: 1, cv_id: 0, isActive: true },
-                { employer_id: 1, cv_id: 1, isActive: 'false' },
-                { employer_id: 1, cv_id: 1 },
+            for (const [inputBody, message] of [
+                [
+                    { employer_id: '1', cv_id: 1, isActive: true },
+                    'employer_id must be an integer number',
+                ],
+                [
+                    { employer_id: 1, cv_id: 0, isActive: true },
+                    'cv_id must be a positive number',
+                ],
+                [
+                    { employer_id: 1, cv_id: 1, isActive: 'false' },
+                    'isActive must be a boolean value',
+                ],
+                [
+                    { employer_id: 1, cv_id: 1 },
+                    'isActive must be a boolean value',
+                ],
             ])
                 await request(ctx.server)
                     .post(path)
-                    .send(body)
-                    .expect(HttpStatus.BAD_REQUEST);
+                    .send(inputBody)
+                    .expect(HttpStatus.BAD_REQUEST)
+                    .expect(({ body }) =>
+                        expect(body.message).toContain(message),
+                    );
             expect(await ctx.db.getRepository(CandidateInterest).count()).toBe(
                 0,
             );
@@ -158,11 +173,21 @@ describe('CandidateInterestController (IT)', () => {
             for (const suffix of ['nope', 'employer/nope', 'candidate/nope']) {
                 await request(ctx.server)
                     .get(`${path}/${suffix}`)
-                    .expect(HttpStatus.BAD_REQUEST);
+                    .expect(HttpStatus.BAD_REQUEST)
+                    .expect(({ body }) =>
+                        expect(body.message).toBe(
+                            'Validation failed (numeric string is expected)',
+                        ),
+                    );
             }
             await request(ctx.server)
                 .get(`${path}/${missingId}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `CandidateInterest with id ${missingId} not found`,
+                    ),
+                );
             for (const filter of [
                 `employer/${missingId}`,
                 `candidate/${missingId}`,
@@ -206,30 +231,51 @@ describe('CandidateInterestController (IT)', () => {
         });
 
         it('rejects invalid bodies and unknown IDs', async () => {
-            const { interest } = await fixture();
-            for (const body of [
-                {},
-                { isActive: 'false' },
-                { isActive: false, cv_id: 1 },
+            const { interest, employer, cvId } = await fixture();
+            for (const [inputBody, message] of [
+                [{}, 'isActive must be a boolean value'],
+                [{ isActive: 'false' }, 'isActive must be a boolean value'],
+                [
+                    { isActive: false, cv_id: 1 },
+                    'property cv_id should not exist',
+                ],
             ]) {
                 await request(ctx.server)
                     .patch(`${path}/${interest.id}`)
-                    .send(body)
-                    .expect(HttpStatus.BAD_REQUEST);
+                    .send(inputBody)
+                    .expect(HttpStatus.BAD_REQUEST)
+                    .expect(({ body }) =>
+                        expect(body.message).toContain(message),
+                    );
             }
             await request(ctx.server)
                 .patch(`${path}/nope`)
                 .send({ isActive: false })
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .patch(`${path}/${missingId}`)
                 .send({ isActive: false })
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `CandidateInterest with id ${missingId} not found`,
+                    ),
+                );
             expect(
-                await ctx.db
-                    .getRepository(CandidateInterest)
-                    .findOneByOrFail({ id: interest.id }),
-            ).toMatchObject({ isActive: true });
+                await ctx.db.getRepository(CandidateInterest).findOneOrFail({
+                    where: { id: interest.id },
+                    relations: { employer: true, cv: true },
+                }),
+            ).toMatchObject({
+                isActive: true,
+                employer: { id: employer.id },
+                cv: { id: cvId },
+            });
         });
     });
 
@@ -254,16 +300,31 @@ describe('CandidateInterestController (IT)', () => {
             );
             await request(ctx.server)
                 .get(`${path}/${interest.id}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `CandidateInterest with id ${interest.id} not found`,
+                    ),
+                );
         });
 
         it('rejects malformed IDs and returns 404 for missing interests', async () => {
             await request(ctx.server)
                 .delete(`${path}/nope`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .delete(`${path}/${missingId}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `CandidateInterest with id ${missingId} not found`,
+                    ),
+                );
         });
     });
 });

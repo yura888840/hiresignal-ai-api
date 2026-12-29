@@ -10,7 +10,6 @@ describe('CandidatesController (IT)', () => {
 
     beforeAll(() => ctx.start(), 30_000);
     afterAll(() => ctx.close(), 30_000);
-    
 
     describe('create', () => {
         it('creates a candidate without a CV and links a subsequently created CV', async () => {
@@ -73,7 +72,13 @@ describe('CandidatesController (IT)', () => {
                     status: CandidateStatus.ACTIVE,
                 });
 
-            await request(ctx.server).post('/cvs').send(cvInput).expect(409);
+            await request(ctx.server)
+                .post('/cvs')
+                .send(cvInput)
+                .expect(409)
+                .expect(({ body }) =>
+                    expect(body.message).toBe('Candidate already has a CV'),
+                );
             expect(
                 await ctx.db
                     .getRepository(CV)
@@ -108,6 +113,7 @@ describe('CandidatesController (IT)', () => {
 
             const candidateId: number = response.body.id;
 
+            // Force the link update to fail so the CV transaction must roll back.
             const metadata = ctx.db.getRepository(Candidate).metadata;
             const table = `${ctx.db.driver.escape(metadata.schema!)}.${ctx.db.driver.escape(metadata.tableName)}`;
             await ctx.db.query(
@@ -122,7 +128,10 @@ describe('CandidatesController (IT)', () => {
                         skills: 'TypeScript',
                         experience: 'Experience',
                     })
-                    .expect(500);
+                    .expect(500)
+                    .expect(({ body }) =>
+                        expect(body.message).toBe('Internal server error'),
+                    );
                 expect(
                     await ctx.db
                         .getRepository(CV)
@@ -143,10 +152,17 @@ describe('CandidatesController (IT)', () => {
         });
 
         it('returns 400 for an invalid user id', async () => {
+            const count = await ctx.db.getRepository(Candidate).count();
             await request(ctx.server)
                 .post('/candidates')
                 .send({ user_id: 'invalid' })
-                .expect(400);
+                .expect(400)
+                .expect(({ body }) =>
+                    expect(body.message).toContain(
+                        'user_id must be an integer number',
+                    ),
+                );
+            expect(await ctx.db.getRepository(Candidate).count()).toBe(count);
         });
 
         it('rejects a CV supplied when creating a candidate', async () => {
@@ -154,7 +170,12 @@ describe('CandidatesController (IT)', () => {
             await request(ctx.server)
                 .post('/candidates')
                 .send({ user_id: user.id, cv_id: 1 })
-                .expect(400);
+                .expect(400)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Create a CV for the candidate after creating the candidate',
+                    ),
+                );
 
             expect(
                 await ctx.db
@@ -202,7 +223,12 @@ describe('CandidatesController (IT)', () => {
         it('returns 400 for a non-numeric candidate id', async () => {
             await request(ctx.server)
                 .get('/candidates/not-a-number')
-                .expect(400);
+                .expect(400)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
         });
     });
 
@@ -222,7 +248,12 @@ describe('CandidatesController (IT)', () => {
 
             await request(ctx.server)
                 .get(`/candidates/${candidateId}`)
-                .expect(404);
+                .expect(404)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `Candidate with id ${candidateId} not found`,
+                    ),
+                );
         });
     });
 
@@ -249,7 +280,12 @@ describe('CandidatesController (IT)', () => {
         it('returns 404 for a candidate that does not exist', async () => {
             await request(ctx.server)
                 .patch('/candidates/999999/activate')
-                .expect(404);
+                .expect(404)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Candidate with id 999999 not found',
+                    ),
+                );
         });
     });
 });

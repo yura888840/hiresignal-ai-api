@@ -98,7 +98,10 @@ describe('CvsController (IT)', () => {
                     skills: 'TypeScript',
                     experience: 'Experience',
                 })
-                .expect(HttpStatus.CONFLICT);
+                .expect(HttpStatus.CONFLICT)
+                .expect(({ body }) =>
+                    expect(body.message).toBe('Candidate already has a CV'),
+                );
 
             expect(
                 await ctx.db
@@ -121,7 +124,12 @@ describe('CvsController (IT)', () => {
                     skills: 'TypeScript',
                     experience: 'Experience',
                 })
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `Candidate with id ${candidateId} not found`,
+                    ),
+                );
 
             expect(
                 await ctx.db
@@ -141,7 +149,10 @@ describe('CvsController (IT)', () => {
             await request(ctx.server)
                 .post(RESOURCE_NAME)
                 .send({ candidate_id: -1, ...validFields })
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toContain('Invalid candidate ID'),
+                );
             await request(ctx.server)
                 .post(RESOURCE_NAME)
                 .send({
@@ -149,11 +160,31 @@ describe('CvsController (IT)', () => {
                     desiredPosition: validFields.desiredPosition,
                     skills: validFields.skills,
                 })
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toContain(
+                        'experience must be a string',
+                    ),
+                );
             await request(ctx.server)
                 .post(RESOURCE_NAME)
                 .send({ candidate_id: candidate.id, ...validFields, skills: 1 })
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toContain('skills must be a string'),
+                );
+            expect(
+                await ctx.db
+                    .getRepository(CV)
+                    .countBy({ candidate_id: candidate.id }),
+            ).toBe(0);
+            expect(
+                (
+                    await ctx.db
+                        .getRepository(Candidate)
+                        .findOneByOrFail({ id: candidate.id })
+                ).cv_id,
+            ).toBeNull();
         });
     });
 
@@ -207,13 +238,26 @@ describe('CvsController (IT)', () => {
         it('should reject invalid IDs, return 404 for a missing CV, and return an empty response for an unknown user', async () => {
             await request(ctx.server)
                 .get(`${RESOURCE_NAME}/nope`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .get(`${RESOURCE_NAME}/user/nope`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .get(`${RESOURCE_NAME}/999999`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe('CV with id 999999 not found'),
+                );
             await request(ctx.server)
                 .get(`${RESOURCE_NAME}/user/999999`)
                 .expect(HttpStatus.OK)
@@ -233,9 +277,7 @@ describe('CvsController (IT)', () => {
                 .expect(HttpStatus.NO_CONTENT);
 
             expect(
-                await ctx.db
-                    .getRepository(CV)
-                    .findOneByOrFail({ id: cvId }),
+                await ctx.db.getRepository(CV).findOneByOrFail({ id: cvId }),
             ).toMatchObject({
                 candidate_id: candidateId,
                 desiredPosition: 'Backend Engineer',
@@ -249,17 +291,38 @@ describe('CvsController (IT)', () => {
             await request(ctx.server)
                 .patch(`${RESOURCE_NAME}/nope`)
                 .send({ skills: 'NestJS' })
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .patch(`${RESOURCE_NAME}/999999`)
                 .send({ skills: 'NestJS' })
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe('CV with id 999999 not found'),
+                );
 
-            const { cvId } = await ctx.candidateAndCv(await ctx.user());
+            const { candidateId, cvId } = await ctx.candidateAndCv(
+                await ctx.user(),
+            );
             await request(ctx.server)
                 .patch(`${RESOURCE_NAME}/${cvId}`)
                 .send({ candidate_id: 123 })
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toContain(
+                        'property candidate_id should not exist',
+                    ),
+                );
+            expect(
+                await ctx.db.getRepository(CV).findOneByOrFail({ id: cvId }),
+            ).toMatchObject({
+                candidate_id: candidateId,
+                skills: 'TypeScript',
+            });
         });
     });
 
@@ -274,9 +337,7 @@ describe('CvsController (IT)', () => {
                 .expect(HttpStatus.NO_CONTENT);
 
             expect(
-                await ctx.db
-                    .getRepository(CV)
-                    .findOneByOrFail({ id: cvId }),
+                await ctx.db.getRepository(CV).findOneByOrFail({ id: cvId }),
             ).toMatchObject({
                 candidate_id: candidateId,
                 approvalStatus: CVApprovalStatus.APPROVED,
@@ -286,10 +347,18 @@ describe('CvsController (IT)', () => {
         it('should reject invalid IDs and return 404 for a missing CV', async () => {
             await request(ctx.server)
                 .patch(`${RESOURCE_NAME}/nope/approve`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .patch(`${RESOURCE_NAME}/999999/approve`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe('CV with id 999999 not found'),
+                );
         });
     });
 
@@ -313,16 +382,27 @@ describe('CvsController (IT)', () => {
             ).toMatchObject({ cv_id: null });
             await request(ctx.server)
                 .get(`${RESOURCE_NAME}/${cvId}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(`CV with id ${cvId} not found`),
+                );
         });
 
         it('should reject invalid IDs and return 404 for a missing CV', async () => {
             await request(ctx.server)
                 .delete(`${RESOURCE_NAME}/nope`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
             await request(ctx.server)
                 .delete(`${RESOURCE_NAME}/999999`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe('CV with id 999999 not found'),
+                );
         });
     });
 });

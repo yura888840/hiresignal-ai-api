@@ -15,7 +15,7 @@ describe('EmployersController (IT)', () => {
 
     beforeAll(async () => {
         await context.start();
-        
+
         httpServer = context.server;
         repository = context.db.getRepository(Employer);
     }, 30_000);
@@ -58,7 +58,17 @@ describe('EmployersController (IT)', () => {
             await request(httpServer)
                 .post(RESOURCE_NAME)
                 .send({ user_id: 0, verification_status: 'wrong' })
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toEqual(
+                        expect.arrayContaining([
+                            'user_id must be a positive number',
+                            expect.stringContaining(
+                                'verification_status must be one of the following values',
+                            ),
+                        ]),
+                    ),
+                );
             expect(await repository.count()).toBe(0);
         });
     });
@@ -121,13 +131,23 @@ describe('EmployersController (IT)', () => {
         it('should reject a non-numeric id', async () => {
             await request(httpServer)
                 .get(`${RESOURCE_NAME}/nope`)
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        'Validation failed (numeric string is expected)',
+                    ),
+                );
         });
 
         it('should return 404 for an unknown id', async () => {
             await request(httpServer)
                 .get(`${RESOURCE_NAME}/${UNKNOWN_ID}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `Employer with id ${UNKNOWN_ID} not found`,
+                    ),
+                );
         });
     });
 
@@ -162,7 +182,16 @@ describe('EmployersController (IT)', () => {
             await request(httpServer)
                 .patch(`${RESOURCE_NAME}/${employer.id}`)
                 .send({ verificationStatus: 'wrong' })
-                .expect(HttpStatus.BAD_REQUEST);
+                .expect(HttpStatus.BAD_REQUEST)
+                .expect(({ body }) =>
+                    expect(body.message).toEqual(
+                        expect.arrayContaining([
+                            expect.stringContaining(
+                                'verificationStatus must be one of the following values',
+                            ),
+                        ]),
+                    ),
+                );
             const saved = await repository.findOneByOrFail({ id: employer.id });
             expect(saved.verificationStatus).toBe(Status.PENDING_VERIFICATION);
         });
@@ -171,7 +200,12 @@ describe('EmployersController (IT)', () => {
             await request(httpServer)
                 .patch(`${RESOURCE_NAME}/${UNKNOWN_ID}`)
                 .send({ verificationStatus: Status.REJECTED })
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `Employer with id ${UNKNOWN_ID} not found`,
+                    ),
+                );
         });
     });
 
@@ -189,13 +223,23 @@ describe('EmployersController (IT)', () => {
             expect(await repository.findOneBy({ id: employer.id })).toBeNull();
             await request(httpServer)
                 .get(`${RESOURCE_NAME}/${employer.id}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `Employer with id ${employer.id} not found`,
+                    ),
+                );
         });
 
         it('should return 404 for an unknown id', async () => {
             await request(httpServer)
                 .delete(`${RESOURCE_NAME}/${UNKNOWN_ID}`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `Employer with id ${UNKNOWN_ID} not found`,
+                    ),
+                );
         });
     });
 
@@ -222,7 +266,12 @@ describe('EmployersController (IT)', () => {
         it('should return 404 for an unknown id', async () => {
             await request(httpServer)
                 .patch(`${RESOURCE_NAME}/${UNKNOWN_ID}/confirm`)
-                .expect(HttpStatus.NOT_FOUND);
+                .expect(HttpStatus.NOT_FOUND)
+                .expect(({ body }) =>
+                    expect(body.message).toBe(
+                        `Employer with id ${UNKNOWN_ID} not found`,
+                    ),
+                );
         });
     });
 });
