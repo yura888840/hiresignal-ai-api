@@ -1,26 +1,34 @@
 # AGENTS.md
 
-Remind me - to think about how rules should be placesd and structures in current project
+## Project rules
 
-Each module has dtos in dto folder of module
-Name and style convention : as an example /usres/dto
+Remind me to think about how rules should be placed and structured in the
+current project.
 
-Modules :
-candidates
-employers
-CVs
-job-applications
-job-positions
-employer-to-candidate-interests
+## Module structure
 
+Each module has DTOs in its `dto/` folder. Follow the naming and style
+conventions in `users/dto/`.
 
-for create and read methods, request DTOs for methods with bodies, and leave ID-only actions unchanged. 
+Modules:
+
+- `candidates`
+- `employers`
+- `CVs`
+- `job-applications`
+- `job-positions`
+- `employer-to-candidate-interests`
+
+For create and read methods, use request DTOs for methods with bodies and
+leave ID-only actions unchanged.
 
 ## Integration tests
 
 Use `test/users/users.integration-spec.ts` as the starting example. Place
 integration tests in `test/<controller>/`, with a `*.integration-spec.ts` file
 for each controller.
+
+### Organization and coverage
 
 - Group tests by operation in separate `describe` sections (create, read,
   update, delete, and any controller-specific actions). Put positive scenarios
@@ -33,17 +41,26 @@ for each controller.
   error messages as well as HTTP statuses. Check actual DTO validation and
   controller behavior rather than assuming types or Swagger annotations
   validate requests.
+
+### Isolation and cleanup
+
 - Make database-backed tests independent: use a fresh `DatabaseTestContext` and
   isolated schema for each test, start it in `beforeEach`, and close it in
   `afterEach`. Create all prerequisites, including related entities, within the
   test and clean up only its own schema. Reset mocks between tests that use
   them. Tests must not depend on execution order or data left by other tests.
+
+### Failures and change scope
+
 - Test the intended contract, not an accidental 500 response. Report a
   suspected application defect rather than changing the expected outcome to
   make a test pass. An intentionally induced failure, such as a rollback test,
   should explain the expected error and assert the resulting state.
 - Ask before changing a controller or any code outside tests. Preserve
   unrelated tests and existing work.
+
+### Verification
+
 - Run the targeted integration spec and relevant lint checks. Report actual
   results, setup blockers, and any production defects; do not claim blocked
   tests passed. When changing test isolation, also run affected specs
@@ -51,33 +68,60 @@ for each controller.
 
 ## API DTOs
 
+### General
+
 Each module keeps its request and response DTOs and mapper in its `dto/`
-directory. Create and read endpoints return DTOs; user responses contain only
-`id`, `name`, and `role`. Candidate requests and responses use `user_id` and
-`cv_id`; employer create requests and responses require `user_id`, and employer
-updates accept only `verificationStatus`. Job position creation requires
-`employer_id`; responses also expose it, and updates preserve the employer.
+directory. Create and read endpoints return DTOs. Other relation inputs use
+objects containing an `id`. When a candidate is included as an ID-only relation,
+its unavailable fields are omitted. Update endpoints accept their existing field
+names.
+
+DTO types and Swagger annotations do not validate incoming requests at runtime.
+
+### Users
+
+User responses contain only `id`, `name`, and `role`. User updates accept
+`name`; user roles are changed through the separate set-role endpoint.
+
+### Candidates
+
+Candidate requests and responses use `user_id` and `cv_id`.
+
+### Employers
+
+Employer create requests and responses require `user_id`; employer updates
+accept only `verificationStatus`.
+
+### CVs
+
+CV creation uses a numeric `candidate_id`, and CV reads expose it. CV updates
+change only `desiredPosition`, `skills`, `experience`, or `approvalStatus`,
+preserving the existing candidate association.
+
+### Job positions
+
+Job position creation requires `employer_id`; responses also expose it, and
+updates preserve the employer.
+
+### Job applications
+
 Job application creation requires numeric `cv_id` and `position_id` and a
 valid status; newly created applications are always saved as `DRAFT`.
 Responses require both IDs. Updates require a valid status and preserve the
 existing relations.
+
+### Employer-to-candidate interests
+
 Candidate interest creation requires numeric `employer_id` and `cv_id` and a
 boolean `isActive`; new interests are always saved as active. Responses require
 both IDs. Updates require `isActive` and preserve both relations. Existing
 interests with missing IDs cannot be mapped to responses.
-Other relation inputs use objects containing an `id`. CV creation uses a numeric
-`candidate_id`, and CV reads expose it; CV updates change only `desiredPosition`,
-`skills`, `experience`, or `approvalStatus`, preserving the existing candidate
-association. When a candidate is included as an
-ID-only relation, its unavailable fields are omitted. Update endpoints accept
-their existing field names, including `name` for users;
-user roles are changed through the separate set-role endpoint.
-
-DTO types and Swagger annotations do not validate incoming requests at runtime.
 
 ## NestJS
 
 This app's version of NestJS is likely newer than what you know. https://docs.nestjs.com/llms.txt indexes its documentation, with a markdown page per chapter.
+
+### First-party packages
 
 Nest has first-party packages for these, so check them before adding another library or writing your own:
 
@@ -92,9 +136,15 @@ Nest has first-party packages for these, so check them before adding another lib
 - Running a scheduled job on one instance, and locks: [`@nestjs/locks`](https://docs.nestjs.com/reliability/locks.md). Processes that take days: [`@nestjs/workflows`](https://docs.nestjs.com/reliability/workflows.md).
 - Language models, tools and agents: [`@nestjs/ai`](https://docs.nestjs.com/ai/overview.md). MCP servers: [`@nestjs/mcp`](https://docs.nestjs.com/mcp/overview.md).
 
+### Validation
+
 Validation works with Zod, Valibot, ArkType or any other Standard Schema library, with no classes or decorator metadata: `StandardSchemaValidationPipe` with `@Body({ schema })` or `@Param('id', { schema })` (https://docs.nestjs.com/application/validation.md). `class-validator` still works, through `ValidationPipe`.
 
+### HTTP adapter
+
 `NodeAdapter` from `@nestjs/platform-node` is the fastest HTTP adapter, ahead of Fastify (https://docs.nestjs.com/http/performance.md).
+
+### Module compatibility
 
 Nest's packages are ESM only. A CommonJS project loads them through `require(esm)`, which needs Node.js 20.19+ or 22.12+, and doesn't have to convert (https://docs.nestjs.com/migration-guide.md).
 
