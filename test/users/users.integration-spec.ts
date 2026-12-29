@@ -10,11 +10,7 @@ import { DatabaseTestContext } from '../helpers/database';
 
 describe('UsersController (IT)', () => {
     const RESOURCE_NAME = '/users';
-    const SAVE_DTO: UserSaveDto = {
-        email: `user-${randomUUID()}@test.com`,
-        password: 'TestUserPass1',
-        name: 'User Name',
-    };
+    let SAVE_DTO: UserSaveDto;
 
     const SAVE_DTO_WITH_INCORRECT_EMAIL: UserSaveDto = {
         email: 'usertest.com',
@@ -22,25 +18,23 @@ describe('UsersController (IT)', () => {
         name: 'User Name',
     };
 
-    const context = new DatabaseTestContext();
+    let context: DatabaseTestContext;
     let httpServer: Server;
     let repository: Repository<User>;
 
-    beforeAll(async () => {
+    beforeEach(async () => {
+        SAVE_DTO = {
+            email: `user-${randomUUID()}@test.com`,
+            password: 'TestUserPass1',
+            name: 'User Name',
+        };
+        context = new DatabaseTestContext();
         await context.start();
         httpServer = context.server;
         repository = context.db.getRepository(User);
     }, 30_000);
 
     afterEach(async () => {
-        if (repository) {
-            await repository.delete({ email: SAVE_DTO.email });
-
-            await repository.deleteAll();
-        }
-    }, 30_000);
-
-    afterAll(async () => {
         await context.close();
     }, 30_000);
 

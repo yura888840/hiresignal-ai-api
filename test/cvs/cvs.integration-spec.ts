@@ -8,13 +8,14 @@ import { DatabaseTestContext } from '../helpers/database';
 
 describe('CvsController (IT)', () => {
     const RESOURCE_NAME = '/cvs';
-    const ctx = new DatabaseTestContext();
+    let ctx: DatabaseTestContext;
 
-    beforeAll(async () => {
+    beforeEach(async () => {
+        ctx = new DatabaseTestContext();
         await ctx.start();
     }, 30_000);
 
-    afterAll(async () => {
+    afterEach(async () => {
         await ctx.close();
     }, 30_000);
 

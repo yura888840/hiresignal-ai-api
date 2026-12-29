@@ -6,10 +6,13 @@ import { CV } from '../../src/CVs/cv.entity';
 import { CVApprovalStatus } from '../../src/CVs/enum/cv-approval-status.enum';
 
 describe('CandidatesController (IT)', () => {
-    const ctx = new DatabaseTestContext();
+    let ctx: DatabaseTestContext;
 
-    beforeAll(() => ctx.start(), 30_000);
-    afterAll(() => ctx.close(), 30_000);
+    beforeEach(async () => {
+        ctx = new DatabaseTestContext();
+        await ctx.start();
+    }, 30_000);
+    afterEach(() => ctx.close(), 30_000);
 
     describe('create', () => {
         it('creates a candidate without a CV and links a subsequently created CV', async () => {

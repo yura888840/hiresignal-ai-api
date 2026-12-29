@@ -17,7 +17,7 @@ import { Employer } from '../../src/employers/employer.entity';
 import { EmploerVerificiationStatus } from '../../src/employers/enums/emploer-verification-status.enum';
 import { JobPosition } from '../../src/job-positions/job-position.entity';
 
-// Match the existing integration database while isolating each suite's data and cleanup.
+// Match the existing integration database while isolating each context's data and cleanup.
 const connection = {
     type: 'postgres' as const,
     host: process.env.TEST_DB_HOST ?? 'localhost',
@@ -31,11 +31,13 @@ export class DatabaseTestContext {
     app: INestApplication;
     db: DataSource;
 
-    // с какой целью этот DataSource нужен отдельно от db? 
+    // с какой целью этот DataSource нужен отдельно от db?
     // Он используется для управления схемой и выполнения административных операций, таких как создание и удаление схемы.
     private admin: DataSource;
     private readonly schema = `work_${randomBytes(8).toString('hex')}`;
     private userIndex = 0;
+    private schemaCreated = false;
+    private appClosed = false;
 
     get server(): Server {
         return this.app.getHttpServer() as Server;
@@ -47,9 +49,10 @@ export class DatabaseTestContext {
 
     async start(): Promise<void> {
         this.admin = new DataSource(connection);
-        await this.admin.initialize();
         try {
+            await this.admin.initialize();
             await this.admin.query(`CREATE SCHEMA "${this.schema}"`);
+            this.schemaCreated = true;
 
             const module: TestingModule = await Test.createTestingModule({
                 imports: [
@@ -83,26 +86,52 @@ export class DatabaseTestContext {
             await this.app.init();
 
             this.db = module.get(DataSource);
-
         } catch (error) {
-            await this.close();
+            try {
+                await this.close();
+            } catch (cleanupError) {
+                throw new AggregateError(
+                    [error, cleanupError],
+                    'Database test context setup and cleanup failed',
+                );
+            }
             throw error;
         }
     }
 
     async close(): Promise<void> {
+        const errors: unknown[] = [];
         try {
-            if (this.app) await this.app.close();
-        } finally {
-            if (this.admin?.isInitialized) {
-                try {
+            if (this.app && !this.appClosed) {
+                this.appClosed = true;
+                await this.app.close();
+            }
+        } catch (error) {
+            errors.push(error);
+        }
+        if (this.admin?.isInitialized) {
+            try {
+                if (this.schemaCreated) {
                     await this.admin.query(
                         `DROP SCHEMA IF EXISTS "${this.schema}" CASCADE`,
                     );
-                } finally {
-                    await this.admin.destroy();
+                    this.schemaCreated = false;
                 }
+            } catch (error) {
+                errors.push(error);
             }
+            try {
+                await this.admin.destroy();
+            } catch (error) {
+                errors.push(error);
+            }
+        }
+        if (errors.length === 1) throw errors[0];
+        if (errors.length > 1) {
+            throw new AggregateError(
+                errors,
+                'Database test context cleanup failed',
+            );
         }
     }
 

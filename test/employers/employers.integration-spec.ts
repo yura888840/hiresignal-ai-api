@@ -9,11 +9,12 @@ import { DatabaseTestContext } from '../helpers/database';
 describe('EmployersController (IT)', () => {
     const RESOURCE_NAME = '/employers';
     const UNKNOWN_ID = 2147483647;
-    const context = new DatabaseTestContext();
+    let context: DatabaseTestContext;
     let httpServer: Server;
     let repository: Repository<Employer>;
 
-    beforeAll(async () => {
+    beforeEach(async () => {
+        context = new DatabaseTestContext();
         await context.start();
 
         httpServer = context.server;
@@ -21,12 +22,6 @@ describe('EmployersController (IT)', () => {
     }, 30_000);
 
     afterEach(async () => {
-        if (repository) {
-            await repository.deleteAll();
-        }
-    }, 30_000);
-
-    afterAll(async () => {
         await context.close();
     }, 30_000);
 
