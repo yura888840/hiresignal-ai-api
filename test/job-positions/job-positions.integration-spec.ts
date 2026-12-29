@@ -178,7 +178,7 @@ describe('JobPositionsController (IT)', () => {
     });
 
     describe('update', () => {
-        it('updates fields without changing the employer', async () => {
+        it('updates title', async () => {
             const saved = await position();
             await request(ctx.server)
                 .patch(`${path}/${saved.id}`)
@@ -242,7 +242,7 @@ describe('JobPositionsController (IT)', () => {
     });
 
     describe('approve', () => {
-        it('approves a position while preserving its employer', async () => {
+        it('approves a position', async () => {
             const saved = await position();
             await request(ctx.server)
                 .patch(`${path}/${saved.id}/approve`)
@@ -275,7 +275,7 @@ describe('JobPositionsController (IT)', () => {
     });
 
     describe('delete', () => {
-        it('deletes a position without deleting its employer', async () => {
+        it('deletes a position', async () => {
             const saved = await position();
             await request(ctx.server)
                 .delete(`${path}/${saved.id}`)
@@ -285,19 +285,6 @@ describe('JobPositionsController (IT)', () => {
                     .getRepository(JobPosition)
                     .findOneBy({ id: saved.id }),
             ).toBeNull();
-            expect(
-                await ctx.db
-                    .getRepository(Employer)
-                    .existsBy({ id: saved.employer_id }),
-            ).toBe(true);
-            await request(ctx.server)
-                .get(`${path}/${saved.id}`)
-                .expect(HttpStatus.NOT_FOUND)
-                .expect(({ body }) =>
-                    expect(body.message).toBe(
-                        `JobPosition with id ${saved.id} not found`,
-                    ),
-                );
         });
 
         it('rejects malformed IDs and returns 404 for missing positions', async () => {

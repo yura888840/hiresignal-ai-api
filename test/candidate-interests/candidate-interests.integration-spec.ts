@@ -43,7 +43,7 @@ describe('CandidateInterestController (IT)', () => {
     }
 
     describe('create', () => {
-        it('creates an active interest even when false is submitted', async () => {
+        it('creates an active interest even when false (this behavior should be changed !!!) is submitted', async () => {
             const { cvId } = await ctx.candidateAndCv(await ctx.user());
             const employer = await ctx.db.getRepository(Employer).save({
                 user: await ctx.user(),
@@ -74,7 +74,7 @@ describe('CandidateInterestController (IT)', () => {
             });
         });
 
-        it('rejects invalid IDs, missing fields and non-boolean activity', async () => {
+        it('rejects when validation fails for invalid IDs, missing fields and non-boolean activity', async () => {
             for (const [inputBody, message] of [
                 [
                     { employer_id: '1', cv_id: 1, isActive: true },
@@ -169,7 +169,7 @@ describe('CandidateInterestController (IT)', () => {
             }
         });
 
-        it('rejects malformed IDs and returns 404 for a missing interest', async () => {
+        it('Negative cases - rejects malformed IDs and returns 404 for a missing interest', async () => {
             for (const suffix of ['nope', 'employer/nope', 'candidate/nope']) {
                 await request(ctx.server)
                     .get(`${path}/${suffix}`)
@@ -204,7 +204,7 @@ describe('CandidateInterestController (IT)', () => {
     });
 
     describe('update', () => {
-        it('deactivates an interest without changing its relations', async () => {
+        it('deactivates an interest', async () => {
             const { interest, employer, cvId } = await fixture();
             await request(ctx.server)
                 .patch(`${path}/${interest.id}`)
@@ -230,7 +230,7 @@ describe('CandidateInterestController (IT)', () => {
             ).toEqual(dto(interest.id, employer.id, cvId, false));
         });
 
-        it('rejects invalid bodies and unknown IDs', async () => {
+        it('Negative cases - rejects invalid bodies and unknown IDs', async () => {
             const { interest, employer, cvId } = await fixture();
             for (const [inputBody, message] of [
                 [{}, 'isActive must be a boolean value'],
@@ -308,7 +308,7 @@ describe('CandidateInterestController (IT)', () => {
                 );
         });
 
-        it('rejects malformed IDs and returns 404 for missing interests', async () => {
+        it('Negative cases - rejects malformed IDs and returns 404 for missing interests', async () => {
             await request(ctx.server)
                 .delete(`${path}/nope`)
                 .expect(HttpStatus.BAD_REQUEST)

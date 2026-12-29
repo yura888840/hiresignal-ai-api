@@ -154,7 +154,7 @@ describe('CandidatesController (IT)', () => {
             }
         });
 
-        it('returns 400 for an invalid user id', async () => {
+        it('returns 400 for an invalid user_id for creating a candidate', async () => {
             const count = await ctx.db.getRepository(Candidate).count();
             await request(ctx.server)
                 .post('/candidates')

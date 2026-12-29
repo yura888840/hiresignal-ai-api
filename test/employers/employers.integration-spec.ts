@@ -49,7 +49,7 @@ describe('EmployersController (IT)', () => {
             expect(saved.user.id).toBe(user.id);
         });
 
-        it('should reject an invalid body', async () => {
+        it('should reject creation with invalid user_id and status', async () => {
             await request(httpServer)
                 .post(RESOURCE_NAME)
                 .send({ user_id: 0, verification_status: 'wrong' })
@@ -123,7 +123,7 @@ describe('EmployersController (IT)', () => {
             ]);
         });
 
-        it('should reject a non-numeric id', async () => {
+        it('should reject get employer with non-numeric id', async () => {
             await request(httpServer)
                 .get(`${RESOURCE_NAME}/nope`)
                 .expect(HttpStatus.BAD_REQUEST)
@@ -134,7 +134,7 @@ describe('EmployersController (IT)', () => {
                 );
         });
 
-        it('should return 404 for an unknown id', async () => {
+        it('should return 404 for unexisting id', async () => {
             await request(httpServer)
                 .get(`${RESOURCE_NAME}/${UNKNOWN_ID}`)
                 .expect(HttpStatus.NOT_FOUND)
@@ -167,7 +167,7 @@ describe('EmployersController (IT)', () => {
             expect(saved.user.id).toBe(user.id);
         });
 
-        it('should reject an invalid verification status', async () => {
+        it('should reject request with an invalid verification status', async () => {
             const user = await context.user();
             const employer = await repository.save({
                 user,
@@ -239,7 +239,7 @@ describe('EmployersController (IT)', () => {
     });
 
     describe('confirm', () => {
-        it('should confirm an employer and preserve the user', async () => {
+        it('should change status to confirmed for an employer and preserve the user', async () => {
             const user = await context.user();
             const employer = await repository.save({
                 user,

@@ -88,7 +88,7 @@ describe('JobApplicationController (IT)', () => {
             });
         });
 
-        it('rejects invalid IDs, statuses and missing fields', async () => {
+        it('Negative cases - rejects invalid IDs, statuses and missing fields', async () => {
             for (const [inputBody, message] of [
                 [
                     { cv_id: '1', position_id: 1, status: Status.APPLIED },
@@ -227,7 +227,7 @@ describe('JobApplicationController (IT)', () => {
     });
 
     describe('update', () => {
-        it('updates status while preserving the CV and position', async () => {
+        it('updates status', async () => {
             const { application, cvId, position } = await fixture();
             await request(ctx.server)
                 .patch(`${path}/${application.id}`)
@@ -250,7 +250,7 @@ describe('JobApplicationController (IT)', () => {
             });
         });
 
-        it('rejects invalid bodies and unknown IDs', async () => {
+        it('Negative cases - rejects invalid bodies and unknown IDs', async () => {
             const { application, cvId, position } = await fixture();
 
             for (const [inputBody, message] of [
@@ -309,7 +309,7 @@ describe('JobApplicationController (IT)', () => {
     });
 
     describe('approve', () => {
-        it('marks an application as applied and preserves its relations', async () => {
+        it('marks an application as applied', async () => {
             const { application, cvId, position } = await fixture(
                 Status.DECLINED,
             );
@@ -358,7 +358,7 @@ describe('JobApplicationController (IT)', () => {
     });
 
     describe('delete', () => {
-        it('deletes the application but preserves its CV and position', async () => {
+        it('deletes the application', async () => {
             const { application, cvId, position } = await fixture();
 
             await request(ctx.server)

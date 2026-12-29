@@ -266,8 +266,9 @@ describe('CvsController (IT)', () => {
         });
     });
 
+    // after update - it should again change status to IN_REVIEW
     describe('update', () => {
-        it('should update CV fields and preserve its candidate association', async () => {
+        it('should update CV fields', async () => {
             const { candidateId, cvId } = await ctx.candidateAndCv(
                 await ctx.user(),
             );
