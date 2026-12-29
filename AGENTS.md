@@ -28,12 +28,16 @@ for each controller.
 - Exercise controller routes with Supertest and assert the HTTP status and
   response DTO. For writes, also verify the persisted state and preserved
   relationships; for deletes or deactivation, verify the resulting state.
-- Cover meaningful invalid inputs and missing records. Check actual DTO
-  validation and controller behavior rather than assuming TypeScript types or
-  Swagger annotations validate requests.
-- Make tests independent: create their prerequisites within each test, reuse
-  existing setup and fixtures, clean up safely, and close the application.
-  Avoid depending on the order or data left by other tests.
+- Cover at least two meaningful negative scenarios per controller, such as
+  invalid input, missing records, or violated business rules. Assert returned
+  error messages as well as HTTP statuses. Check actual DTO validation and
+  controller behavior rather than assuming types or Swagger annotations
+  validate requests.
+- Make database-backed tests independent: use a fresh `DatabaseTestContext` and
+  isolated schema for each test, start it in `beforeEach`, and close it in
+  `afterEach`. Create all prerequisites, including related entities, within the
+  test and clean up only its own schema. Reset mocks between tests that use
+  them. Tests must not depend on execution order or data left by other tests.
 - Test the intended contract, not an accidental 500 response. Report a
   suspected application defect rather than changing the expected outcome to
   make a test pass. An intentionally induced failure, such as a rollback test,
@@ -42,7 +46,8 @@ for each controller.
   unrelated tests and existing work.
 - Run the targeted integration spec and relevant lint checks. Report actual
   results, setup blockers, and any production defects; do not claim blocked
-  tests passed.
+  tests passed. When changing test isolation, also run affected specs
+  individually and with multiple randomized test orders.
 
 ## API DTOs
 
