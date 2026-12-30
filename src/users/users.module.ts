@@ -7,9 +7,9 @@ import { UsersRepository } from './users.repository';
 import { UsersMapper } from './dto/users.mapper';
 
 @Module({
-  controllers: [UsersController],
-  imports: [TypeOrmModule.forFeature([User])],
-  providers: [UsersService, UsersRepository, UsersMapper],
-  exports: [UsersService, UsersMapper],
+    controllers: [UsersController],
+    imports: [TypeOrmModule.forFeature([User])],
+    providers: [UsersService, UsersRepository, UsersMapper],
+    exports: [UsersService, UsersMapper],
 })
 export class UsersModule {}
