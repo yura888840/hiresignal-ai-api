@@ -1,12 +1,18 @@
 import { Repository } from 'typeorm';
 import { User } from '../../src/users/user.entity';
 import { UserSaveDto } from '../../src/users/dto/user-save.dto';
-import request from 'supertest';
+import supertest from 'supertest';
+import * as bcrypt from 'bcrypt';
+import { itEnforcesRoles } from '../helpers/authorization';
 import { HttpStatus } from '@nestjs/common';
 import { UserRole } from '../../src/users/enums/user-role.enum';
 import { randomUUID } from 'node:crypto';
 import { Server } from 'node:http';
-import { DatabaseTestContext } from '../helpers/database';
+import {
+    AuthenticatedRequest,
+    DatabaseTestContext,
+    FIXTURE_PASSWORD,
+} from '../helpers/database';
 
 describe('UsersController (IT)', () => {
     const RESOURCE_NAME = '/users';
@@ -21,6 +27,7 @@ describe('UsersController (IT)', () => {
     let context: DatabaseTestContext;
     let httpServer: Server;
     let repository: Repository<User>;
+    let request: AuthenticatedRequest;
 
     beforeEach(async () => {
         SAVE_DTO = {
@@ -32,11 +39,106 @@ describe('UsersController (IT)', () => {
         await context.start();
         httpServer = context.server;
         repository = context.db.getRepository(User);
+        request = await context.requestAs(UserRole.ADMIN);
     }, 30_000);
 
     afterEach(async () => {
         await context.close();
     }, 30_000);
+
+    describe('authentication', () => {
+        const basic = (credentials: string) =>
+            `Basic ${Buffer.from(credentials).toString('base64')}`;
+
+        it('should accept a password containing colons', async () => {
+            const admin = await context.user(UserRole.ADMIN);
+            await repository.update(admin.id, {
+                password: await bcrypt.hash('Pass:word:1', 4),
+            });
+
+            await supertest(httpServer)
+                .get(RESOURCE_NAME)
+                .auth(admin.email, 'Pass:word:1')
+                .expect(HttpStatus.OK);
+        });
+
+        it.each([
+            ['a Bearer token', () => 'Bearer token', 'Invalid auth header'],
+            [
+                'credentials without a colon',
+                (email: string) => basic(email),
+                'Invalid auth header',
+            ],
+            [
+                'a wrong password',
+                (email: string) => basic(`${email}:WrongPass1`),
+                'Invalid credentials',
+            ],
+            [
+                'an unknown email',
+                () => basic(`nobody@example.com:${FIXTURE_PASSWORD}`),
+                'Invalid credentials',
+            ],
+        ])('should reject %s', async (_description, header, message) => {
+            const admin = await context.user(UserRole.ADMIN);
+
+            await supertest(httpServer)
+                .get(RESOURCE_NAME)
+                .set('Authorization', header(admin.email))
+                .expect(HttpStatus.UNAUTHORIZED)
+                .expect(({ body }) => expect(body.message).toBe(message));
+        });
+
+        it('should reject a deactivated user', async () => {
+            const admin = await context.user(UserRole.ADMIN);
+            await repository.update(admin.id, { active: false });
+
+            await supertest(httpServer)
+                .get(RESOURCE_NAME)
+                .auth(admin.email, FIXTURE_PASSWORD)
+                .expect(HttpStatus.UNAUTHORIZED)
+                .expect(({ body }) =>
+                    expect(body.message).toBe('Invalid credentials'),
+                );
+        });
+    });
+
+    describe('authorization', () => {
+        const admins = [UserRole.ADMIN];
+        const everyone = Object.values(UserRole);
+
+        itEnforcesRoles(
+            () => context,
+            [
+                ['post', RESOURCE_NAME, admins],
+                ['get', RESOURCE_NAME, admins],
+                ['get', `${RESOURCE_NAME}/999999`, admins],
+                ['patch', `${RESOURCE_NAME}/999999`, everyone],
+                ['delete', `${RESOURCE_NAME}/999999`, everyone],
+                ['patch', `${RESOURCE_NAME}/999999/restore`, everyone],
+                [
+                    'patch',
+                    `${RESOURCE_NAME}/999999/set-role/${UserRole.ADMIN}`,
+                    admins,
+                ],
+            ],
+        );
+
+        it('should keep the role when a candidate tries to change it', async () => {
+            const user = await context.user();
+            const asCandidate = await context.requestAs(UserRole.CANDIDATE);
+
+            await asCandidate(httpServer)
+                .patch(
+                    `${RESOURCE_NAME}/${user.id}/set-role/${UserRole.ADMIN}`,
+                )
+                .expect(HttpStatus.FORBIDDEN);
+
+            expect(
+                (await repository.findOneByOrFail({ id: user.id })).role,
+            ).toBe(UserRole.CANDIDATE);
+        });
+    });
 
     describe('create', () => {
         it('should create user', async () => {
@@ -78,7 +180,11 @@ describe('UsersController (IT)', () => {
             expect(response.body.message).toEqual(
                 expect.arrayContaining(['email must be an email']),
             );
-            expect(await repository.count()).toBe(0);
+            expect(
+                await repository.countBy({
+                    email: SAVE_DTO_WITH_INCORRECT_EMAIL.email,
+                }),
+            ).toBe(0);
         });
     });
 

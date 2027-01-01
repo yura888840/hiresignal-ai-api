@@ -1,21 +1,27 @@
 import { HttpStatus } from '@nestjs/common';
-import request from 'supertest';
+import { UserRole } from '../../src/users/enums/user-role.enum';
+import { itEnforcesRoles } from '../helpers/authorization';
 import { CV } from '../../src/CVs/cv.entity';
 import { Employer } from '../../src/employers/employer.entity';
 import { EmploerVerificiationStatus } from '../../src/employers/enums/emploer-verification-status.enum';
 import { JobApplication } from '../../src/job-applications/job-application.entity';
 import { JobApplicationStatus as Status } from '../../src/job-applications/enums/job-application-status.enum';
 import { JobPosition } from '../../src/job-positions/job-position.entity';
-import { DatabaseTestContext } from '../helpers/database';
+import {
+    AuthenticatedRequest,
+    DatabaseTestContext,
+} from '../helpers/database';
 
 describe('JobApplicationController (IT)', () => {
     const path = '/job-applications';
     const missingId = 2147483647;
     let ctx: DatabaseTestContext;
+    let request: AuthenticatedRequest;
 
     beforeEach(async () => {
         ctx = new DatabaseTestContext();
         await ctx.start();
+        request = await ctx.requestAs(UserRole.ADMIN);
     }, 30_000);
 
     afterEach(async () => ctx.close(), 30_000);
@@ -56,6 +62,52 @@ describe('JobApplicationController (IT)', () => {
             status,
         };
     }
+
+    describe('authorization', () => {
+        const everyone = Object.values(UserRole);
+        const candidates = [UserRole.ADMIN, UserRole.CANDIDATE];
+        const employers = [UserRole.ADMIN, UserRole.EMPLOYER];
+
+        itEnforcesRoles(
+            () => ctx,
+            [
+                ['post', path, everyone],
+                ['get', path, everyone],
+                ['get', `${path}/${missingId}`, everyone],
+                ['get', `${path}/employer/${missingId}`, everyone],
+                ['patch', `${path}/${missingId}`, candidates],
+                ['patch', `${path}/${missingId}/approve`, employers],
+                ['delete', `${path}/${missingId}`, candidates],
+            ],
+        );
+
+        it('should let a candidate read an application', async () => {
+            const { application, cvId, position } = await fixture();
+            const asCandidate = await ctx.requestAs(UserRole.CANDIDATE);
+
+            await asCandidate(ctx.server)
+                .get(`${path}/${application.id}`)
+                .expect(
+                    HttpStatus.OK,
+                    dto(application.id, cvId, position.id, Status.DRAFT),
+                );
+        });
+
+        it('should keep the status when a candidate tries to approve', async () => {
+            const { application } = await fixture(Status.APPLIED);
+            const asCandidate = await ctx.requestAs(UserRole.CANDIDATE);
+
+            await asCandidate(ctx.server)
+                .patch(`${path}/${application.id}/approve`)
+                .expect(HttpStatus.FORBIDDEN);
+
+            expect(
+                await ctx.db
+                    .getRepository(JobApplication)
+                    .findOneByOrFail({ id: application.id }),
+            ).toMatchObject({ status: Status.APPLIED });
+        });
+    });
 
     describe('create', () => {
         it('creates a draft even when APPLIED is submitted', async () => {

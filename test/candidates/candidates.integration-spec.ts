@@ -1,5 +1,9 @@
-import request from 'supertest';
-import { DatabaseTestContext } from '../helpers/database';
+import {
+    AuthenticatedRequest,
+    DatabaseTestContext,
+} from '../helpers/database';
+import { itEnforcesRoles } from '../helpers/authorization';
+import { UserRole } from '../../src/users/enums/user-role.enum';
 import { Candidate } from '../../src/candidates/candidate.entity';
 import { CandidateStatus } from '../../src/candidates/enums/candidate-status.enum';
 import { CV } from '../../src/CVs/cv.entity';
@@ -7,12 +11,60 @@ import { CVApprovalStatus } from '../../src/CVs/enum/cv-approval-status.enum';
 
 describe('CandidatesController (IT)', () => {
     let ctx: DatabaseTestContext;
+    let request: AuthenticatedRequest;
 
     beforeEach(async () => {
         ctx = new DatabaseTestContext();
         await ctx.start();
+        request = await ctx.requestAs(UserRole.ADMIN);
     }, 30_000);
     afterEach(() => ctx.close(), 30_000);
+
+    describe('authorization', () => {
+        const allowed = [UserRole.ADMIN, UserRole.CANDIDATE];
+
+        itEnforcesRoles(
+            () => ctx,
+            [
+                ['post', '/candidates', allowed],
+                ['get', '/candidates', allowed],
+                ['get', '/candidates/999999', allowed],
+                ['patch', '/candidates/999999/activate', allowed],
+                ['delete', '/candidates/999999', allowed],
+            ],
+        );
+
+        it('should let a candidate read a candidate', async () => {
+            const user = await ctx.user();
+            const { candidateId, cvId } = await ctx.candidateAndCv(user);
+            const asCandidate = await ctx.requestAs(UserRole.CANDIDATE);
+
+            const response = await asCandidate(ctx.server)
+                .get(`/candidates/${candidateId}`)
+                .expect(200);
+
+            expect(response.body).toMatchObject({
+                id: candidateId,
+                user_id: user.id,
+                cv_id: cvId,
+            });
+        });
+
+        it('should keep the status when an employer tries to deactivate', async () => {
+            const { candidateId } = await ctx.candidateAndCv(await ctx.user());
+            const asEmployer = await ctx.requestAs(UserRole.EMPLOYER);
+
+            await asEmployer(ctx.server)
+                .delete(`/candidates/${candidateId}`)
+                .expect(403);
+
+            expect(
+                await ctx.db
+                    .getRepository(Candidate)
+                    .findOneByOrFail({ id: candidateId }),
+            ).toMatchObject({ status: CandidateStatus.ACTIVE });
+        });
+    });
 
     describe('create', () => {
         it('creates a candidate without a CV and links a subsequently created CV', async () => {

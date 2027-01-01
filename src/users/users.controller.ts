@@ -18,7 +18,7 @@ import { UserDto } from './dto/user.dto';
 import { UserSaveDto } from './dto/user-save.dto';
 import { UserUpdateDto } from './dto/user-update.dto';
 import { ApiOkResponse } from '@nestjs/swagger';
-import { Public, Roles } from '../auth/types/auth.decorators';
+import { Roles } from '../auth/types/auth.decorators';
 
 @Controller('users')
 export class UsersController {
@@ -35,7 +35,6 @@ export class UsersController {
     }
 
     @Get()
-    @Public()
     @Roles(UserRole.ADMIN)
     @ApiOkResponse({
         type: UserDto,

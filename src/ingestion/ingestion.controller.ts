@@ -9,6 +9,8 @@ import { UploadDocumentResponseDto } from './dto/upload-document-response.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { IngestionService } from './ingestion.service';
 import 'multer';
+import { Roles } from '../auth/types/auth.decorators';
+import { UserRole } from '../users/enums/user-role.enum';
 import { ApiBody, ApiConsumes, ApiCreatedResponse } from '@nestjs/swagger';
 
 @Controller('ingestion')
@@ -16,6 +18,7 @@ export class IngestionController {
     constructor(private readonly ingestionService: IngestionService) {}
 
     @Post('upload')
+    @Roles(UserRole.ADMIN)
     @UseInterceptors(
         FileInterceptor('file', {
             limits: {

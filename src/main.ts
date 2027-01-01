@@ -50,6 +50,8 @@ async function bootstrap() {
     .setTitle('Insurance API')
     .setDescription('Backend for insurance company')
     .setVersion('1.0')
+    .addBasicAuth()
+    .addSecurityRequirements('basic')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

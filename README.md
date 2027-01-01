@@ -29,6 +29,21 @@ npm run start:dev
 ```
 to run project in dev mode
 
+## Authentication
+
+Every route except `POST /chat` requires HTTP Basic authentication with the
+user's email and password, so serve the API over HTTPS outside local
+development:
+
+```
+curl -u user@example.com:Password1 http://localhost:3000/job-positions
+```
+
+Missing or invalid credentials, including those of deactivated users, return
+401. A role that is not allowed on the route returns 403. Allowed roles are
+declared with `@Roles()` on each controller method; a route with neither
+`@Roles()` nor `@Public()` is denied to everyone.
+
 ## Vector search
 
 Configure `QDRANT_URL`, `KNOWLEDGE_DB_COLLECTION_NAME`, and `TOP_K_VALUE`

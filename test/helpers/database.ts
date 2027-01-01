@@ -4,6 +4,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { randomBytes } from 'node:crypto';
 import { Server } from 'node:http';
 import { DataSource } from 'typeorm';
+import * as bcrypt from 'bcrypt';
+import supertest from 'supertest';
+import { AuthModule } from '../../src/auth/auth.module';
 import { UsersModule } from '../../src/users/users.module';
 import { CVsModule } from '../../src/CVs/cvs.module';
 import { CandidatesModule } from '../../src/candidates/candidates.module';
@@ -26,6 +29,12 @@ const connection = {
     password: process.env.TEST_DB_PASSWORD ?? 'qwerty123',
     database: process.env.TEST_DB_NAME ?? 'g_89_insurance_company_test',
 };
+
+export const FIXTURE_PASSWORD = 'TestPass123';
+
+export type AuthenticatedRequest = (
+    server: Server,
+) => ReturnType<typeof supertest.agent>;
 
 export class DatabaseTestContext {
     app: INestApplication;
@@ -63,6 +72,7 @@ export class DatabaseTestContext {
                         synchronize: true,
                         retryAttempts: 1,
                     }),
+                    AuthModule,
                     UsersModule,
                     CVsModule,
                     CandidatesModule,
@@ -135,14 +145,21 @@ export class DatabaseTestContext {
         }
     }
 
-    async user(): Promise<User> {
+    async user(role: UserRole = UserRole.CANDIDATE): Promise<User> {
         return this.db.getRepository(User).save({
             email: `fixture${++this.userIndex}@example.com`,
-            password: 'TestPass123',
+            password: await bcrypt.hash(FIXTURE_PASSWORD, 4),
             name: 'Test User',
-            role: UserRole.CANDIDATE,
+            role,
             active: true,
         });
+    }
+
+    /** A replacement for Supertest's `request` that sends the user's credentials. */
+    async requestAs(role: UserRole): Promise<AuthenticatedRequest> {
+        const { email } = await this.user(role);
+        return (server) =>
+            supertest.agent(server).auth(email, FIXTURE_PASSWORD);
     }
 
     async employer(): Promise<Employer> {

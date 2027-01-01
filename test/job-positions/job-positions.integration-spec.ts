@@ -1,18 +1,24 @@
 import { HttpStatus } from '@nestjs/common';
-import request from 'supertest';
+import { UserRole } from '../../src/users/enums/user-role.enum';
+import { itEnforcesRoles } from '../helpers/authorization';
 import { Employer } from '../../src/employers/employer.entity';
 import { EmploerVerificiationStatus } from '../../src/employers/enums/emploer-verification-status.enum';
 import { JobPosition } from '../../src/job-positions/job-position.entity';
-import { DatabaseTestContext } from '../helpers/database';
+import {
+    AuthenticatedRequest,
+    DatabaseTestContext,
+} from '../helpers/database';
 
 describe('JobPositionsController (IT)', () => {
     const path = '/job-positions';
     const missingId = 2147483647;
     let ctx: DatabaseTestContext;
+    let request: AuthenticatedRequest;
 
     beforeEach(async () => {
         ctx = new DatabaseTestContext();
         await ctx.start();
+        request = await ctx.requestAs(UserRole.ADMIN);
     }, 30_000);
     afterEach(async () => ctx.close(), 30_000);
 
@@ -41,6 +47,53 @@ describe('JobPositionsController (IT)', () => {
             approved,
         });
     }
+
+    describe('authorization', () => {
+        const writers = [UserRole.ADMIN, UserRole.EMPLOYER];
+        const readers = Object.values(UserRole);
+
+        itEnforcesRoles(
+            () => ctx,
+            [
+                ['post', path, writers],
+                ['get', path, readers],
+                ['get', `${path}/${missingId}`, readers],
+                ['patch', `${path}/${missingId}`, writers],
+                ['patch', `${path}/${missingId}/approve`, writers],
+                ['delete', `${path}/${missingId}`, writers],
+            ],
+        );
+
+        it('should let a candidate read a position', async () => {
+            const saved = await position();
+            const asCandidate = await ctx.requestAs(UserRole.CANDIDATE);
+
+            const response = await asCandidate(ctx.server)
+                .get(`${path}/${saved.id}`)
+                .expect(HttpStatus.OK);
+
+            expect(response.body).toMatchObject({
+                id: saved.id,
+                employer_id: saved.employer_id,
+                title: saved.title,
+            });
+        });
+
+        it('should keep the position when a candidate tries to delete it', async () => {
+            const saved = await position();
+            const asCandidate = await ctx.requestAs(UserRole.CANDIDATE);
+
+            await asCandidate(ctx.server)
+                .delete(`${path}/${saved.id}`)
+                .expect(HttpStatus.FORBIDDEN);
+
+            expect(
+                await ctx.db
+                    .getRepository(JobPosition)
+                    .existsBy({ id: saved.id }),
+            ).toBe(true);
+        });
+    });
 
     describe('create', () => {
         it('creates an unapproved position with its employer', async () => {

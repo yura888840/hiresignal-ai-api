@@ -40,12 +40,23 @@ export class AuthGuard implements CanActivate {
             'base64',
         ).toString('utf-8');
 
-        const [username, password]: string[] = credentials.split(':');
+        // Only the first colon separates the user ID; passwords may contain more
+        const separatorIndex: number = credentials.indexOf(':');
 
-        request.user = await this.authService.getAuthenticatedUser(
-            username,
-            password,
+        if (separatorIndex === -1) {
+            throw new UnauthorizedException('Invalid auth header');
+        }
+
+        const user = await this.authService.getAuthenticatedUser(
+            credentials.slice(0, separatorIndex),
+            credentials.slice(separatorIndex + 1),
         );
+
+        if (!user) {
+            throw new UnauthorizedException('Invalid credentials');
+        }
+
+        request.user = user;
 
         return true;
     }

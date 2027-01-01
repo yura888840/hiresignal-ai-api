@@ -1,18 +1,24 @@
 import { HttpStatus } from '@nestjs/common';
-import request from 'supertest';
+import { UserRole } from '../../src/users/enums/user-role.enum';
+import { itEnforcesRoles } from '../helpers/authorization';
 import { Candidate } from '../../src/candidates/candidate.entity';
 import { CandidateStatus } from '../../src/candidates/enums/candidate-status.enum';
 import { CV } from '../../src/CVs/cv.entity';
 import { CVApprovalStatus } from '../../src/CVs/enum/cv-approval-status.enum';
-import { DatabaseTestContext } from '../helpers/database';
+import {
+    AuthenticatedRequest,
+    DatabaseTestContext,
+} from '../helpers/database';
 
 describe('CvsController (IT)', () => {
     const RESOURCE_NAME = '/cvs';
     let ctx: DatabaseTestContext;
+    let request: AuthenticatedRequest;
 
     beforeEach(async () => {
         ctx = new DatabaseTestContext();
         await ctx.start();
+        request = await ctx.requestAs(UserRole.ADMIN);
     }, 30_000);
 
     afterEach(async () => {
@@ -45,6 +51,47 @@ describe('CvsController (IT)', () => {
             approvalStatus,
         };
     }
+
+    describe('authorization', () => {
+        const allowed = [UserRole.ADMIN, UserRole.CANDIDATE];
+
+        itEnforcesRoles(
+            () => ctx,
+            [
+                ['post', RESOURCE_NAME, allowed],
+                ['get', RESOURCE_NAME, allowed],
+                ['get', `${RESOURCE_NAME}/999999`, allowed],
+                ['get', `${RESOURCE_NAME}/user/999999`, allowed],
+                ['patch', `${RESOURCE_NAME}/999999`, allowed],
+                ['patch', `${RESOURCE_NAME}/999999/approve`, allowed],
+                ['delete', `${RESOURCE_NAME}/999999`, allowed],
+            ],
+        );
+
+        it('should let a candidate read a CV', async () => {
+            const { candidateId, cvId } = await ctx.candidateAndCv(
+                await ctx.user(),
+            );
+            const asCandidate = await ctx.requestAs(UserRole.CANDIDATE);
+
+            await asCandidate(ctx.server)
+                .get(`${RESOURCE_NAME}/${cvId}`)
+                .expect(HttpStatus.OK, cvDto(cvId, candidateId));
+        });
+
+        it('should keep the CV when an employer tries to delete it', async () => {
+            const { cvId } = await ctx.candidateAndCv(await ctx.user());
+            const asEmployer = await ctx.requestAs(UserRole.EMPLOYER);
+
+            await asEmployer(ctx.server)
+                .delete(`${RESOURCE_NAME}/${cvId}`)
+                .expect(HttpStatus.FORBIDDEN);
+
+            expect(await ctx.db.getRepository(CV).existsBy({ id: cvId })).toBe(
+                true,
+            );
+        });
+    });
 
     describe('create', () => {
         it('should create a CV and link it to its candidate', async () => {

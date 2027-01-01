@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '../../users/enums/user-role.enum';
-import { ROLES_KEY } from '../types/auth.decorators';
+import { IS_PUBLIC_KEY, ROLES_KEY } from '../types/auth.decorators';
 import { User } from '../../users/user.entity';
 
 @Injectable()
@@ -14,17 +14,23 @@ export class RolesGuard implements CanActivate {
     constructor(private readonly reflector: Reflector) {}
 
     canActivate(context: ExecutionContext): boolean {
-        const requiredRoles: UserRole[] = this.reflector.getAllAndOverride<
-            UserRole[]
-        >(ROLES_KEY, [context.getHandler(), context.getClass()]);
+        const targets = [context.getHandler(), context.getClass()];
+
+        if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets)) {
+            return true;
+        }
+
+        const requiredRoles: UserRole[] | undefined =
+            this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, targets);
 
         const request = context.switchToHttp().getRequest();
-        const user: User = request.user;
+        const user: User | undefined = request.user;
 
         if (!user) {
             throw new UnauthorizedException('Unauthorized');
         }
 
-        return requiredRoles.includes(user.role);
+        // Routes that declare no roles are denied
+        return requiredRoles?.includes(user.role) ?? false;
     }
 }

@@ -1,19 +1,25 @@
 import { HttpStatus } from '@nestjs/common';
-import request from 'supertest';
+import { UserRole } from '../../src/users/enums/user-role.enum';
+import { itEnforcesRoles } from '../helpers/authorization';
 import { Employer } from '../../src/employers/employer.entity';
 import { EmploerVerificiationStatus } from '../../src/employers/enums/emploer-verification-status.enum';
 import { CandidateInterest } from '../../src/employer-to-candidate-interests/candidate-interest.entity';
 import { CV } from '../../src/CVs/cv.entity';
-import { DatabaseTestContext } from '../helpers/database';
+import {
+    AuthenticatedRequest,
+    DatabaseTestContext,
+} from '../helpers/database';
 
 describe('CandidateInterestController (IT)', () => {
     const path = '/candidate-interests';
     const missingId = 2147483647;
     let ctx: DatabaseTestContext;
+    let request: AuthenticatedRequest;
 
     beforeEach(async () => {
         ctx = new DatabaseTestContext();
         await ctx.start();
+        request = await ctx.requestAs(UserRole.ADMIN);
     }, 30_000);
     afterEach(async () => ctx.close(), 30_000);
 
@@ -41,6 +47,47 @@ describe('CandidateInterestController (IT)', () => {
     ) {
         return { id, employer_id: employerId, cv_id: cvId, isActive };
     }
+
+    describe('authorization', () => {
+        const allowed = [UserRole.ADMIN, UserRole.EMPLOYER];
+
+        itEnforcesRoles(
+            () => ctx,
+            [
+                ['post', path, allowed],
+                ['get', path, allowed],
+                ['get', `${path}/employer/${missingId}`, allowed],
+                ['get', `${path}/candidate/${missingId}`, allowed],
+                ['get', `${path}/${missingId}`, allowed],
+                ['patch', `${path}/${missingId}`, allowed],
+                ['delete', `${path}/${missingId}`, allowed],
+            ],
+        );
+
+        it('should let an employer read an interest', async () => {
+            const { interest, employer, cvId } = await fixture();
+            const asEmployer = await ctx.requestAs(UserRole.EMPLOYER);
+
+            await asEmployer(ctx.server)
+                .get(`${path}/${interest.id}`)
+                .expect(HttpStatus.OK, dto(interest.id, employer.id, cvId));
+        });
+
+        it('should keep the interest active when a candidate tries to delete it', async () => {
+            const { interest } = await fixture();
+            const asCandidate = await ctx.requestAs(UserRole.CANDIDATE);
+
+            await asCandidate(ctx.server)
+                .delete(`${path}/${interest.id}`)
+                .expect(HttpStatus.FORBIDDEN);
+
+            expect(
+                await ctx.db
+                    .getRepository(CandidateInterest)
+                    .findOneByOrFail({ id: interest.id }),
+            ).toMatchObject({ isActive: true });
+        });
+    });
 
     describe('create', () => {
         it('creates an active interest even when false (this behavior should be changed !!!) is submitted', async () => {

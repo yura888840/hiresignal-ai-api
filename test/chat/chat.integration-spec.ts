@@ -1,7 +1,11 @@
 import { HttpStatus, INestApplication, ValidationPipe } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { Server } from 'node:http';
 import request from 'supertest';
+import { AuthService } from '../../src/auth/auth.service';
+import { AuthGuard } from '../../src/auth/guards/auth.guard';
+import { RolesGuard } from '../../src/auth/guards/roles.guard';
 import { ChatController } from '../../src/chat/chat.controller';
 import { ChatService } from '../../src/chat/chat.service';
 import { AiService } from '../../src/ai/ai.service';
@@ -25,6 +29,10 @@ describe('ChatController (IT)', () => {
                 { provide: EmbeddingsService, useValue: embeddings },
                 { provide: VectorStorageService, useValue: storage },
                 { provide: AiService, useValue: ai },
+                // Guards are active to verify that chat stays public
+                { provide: AuthService, useValue: {} },
+                { provide: APP_GUARD, useClass: AuthGuard },
+                { provide: APP_GUARD, useClass: RolesGuard },
             ],
         }).compile();
         app = module.createNestApplication();

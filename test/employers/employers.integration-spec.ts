@@ -1,10 +1,14 @@
 import { HttpStatus } from '@nestjs/common';
 import { Server } from 'node:http';
-import request from 'supertest';
+import { UserRole } from '../../src/users/enums/user-role.enum';
+import { itEnforcesRoles } from '../helpers/authorization';
 import { Repository } from 'typeorm';
 import { Employer } from '../../src/employers/employer.entity';
 import { EmploerVerificiationStatus as Status } from '../../src/employers/enums/emploer-verification-status.enum';
-import { DatabaseTestContext } from '../helpers/database';
+import {
+    AuthenticatedRequest,
+    DatabaseTestContext,
+} from '../helpers/database';
 
 describe('EmployersController (IT)', () => {
     const RESOURCE_NAME = '/employers';
@@ -12,10 +16,12 @@ describe('EmployersController (IT)', () => {
     let context: DatabaseTestContext;
     let httpServer: Server;
     let repository: Repository<Employer>;
+    let request: AuthenticatedRequest;
 
     beforeEach(async () => {
         context = new DatabaseTestContext();
         await context.start();
+        request = await context.requestAs(UserRole.ADMIN);
 
         httpServer = context.server;
         repository = context.db.getRepository(Employer);
@@ -24,6 +30,52 @@ describe('EmployersController (IT)', () => {
     afterEach(async () => {
         await context.close();
     }, 30_000);
+
+    describe('authorization', () => {
+        const allowed = [UserRole.ADMIN, UserRole.EMPLOYER];
+
+        itEnforcesRoles(
+            () => context,
+            [
+                ['post', RESOURCE_NAME, allowed],
+                ['get', RESOURCE_NAME, allowed],
+                ['get', `${RESOURCE_NAME}/${UNKNOWN_ID}`, allowed],
+                ['patch', `${RESOURCE_NAME}/${UNKNOWN_ID}`, allowed],
+                ['delete', `${RESOURCE_NAME}/${UNKNOWN_ID}`, allowed],
+                ['patch', `${RESOURCE_NAME}/${UNKNOWN_ID}/confirm`, allowed],
+            ],
+        );
+
+        it('should let an employer read an employer', async () => {
+            const employer = await context.employer();
+            const asEmployer = await context.requestAs(UserRole.EMPLOYER);
+
+            const response = await asEmployer(httpServer)
+                .get(`${RESOURCE_NAME}/${employer.id}`)
+                .expect(HttpStatus.OK);
+
+            expect(response.body).toEqual({
+                id: employer.id,
+                user_id: employer.user.id,
+                verificationStatus: Status.PENDING_VERIFICATION,
+            });
+        });
+
+        it('should stay unconfirmed when a candidate tries to confirm', async () => {
+            const employer = await context.employer();
+            const asCandidate = await context.requestAs(UserRole.CANDIDATE);
+
+            await asCandidate(httpServer)
+                .patch(`${RESOURCE_NAME}/${employer.id}/confirm`)
+                .expect(HttpStatus.FORBIDDEN);
+
+            expect(
+                await repository.findOneByOrFail({ id: employer.id }),
+            ).toMatchObject({
+                verificationStatus: Status.PENDING_VERIFICATION,
+            });
+        });
+    });
 
     describe('create', () => {
         it('should create an employer with pending verification', async () => {
