@@ -20,12 +20,10 @@ import { UserUpdateDto } from './dto/user-update.dto';
 import { ApiOkResponse } from '@nestjs/swagger';
 import { Public, Roles } from '../auth/types/auth.decorators';
 
-// localhost:3000/users
 @Controller('users')
 export class UsersController {
     constructor(private readonly service: UsersService) {}
 
-    // CRUD - Create Read Update Delete
     @Post()
     @HttpCode(HttpStatus.CREATED)
     @Roles(UserRole.ADMIN)
@@ -47,8 +45,6 @@ export class UsersController {
         return this.service.getAllActiveUsers();
     }
 
-    // GET 10.20.30.40:3000/users?id=7 -> '7'
-    // GET 10.20.30.40:3000/users/7 - предпочтительный подход для id
     @Get(':id')
     @Roles(UserRole.ADMIN)
     @ApiOkResponse({
@@ -82,7 +78,6 @@ export class UsersController {
         await this.service.restoreById(id);
     }
 
-    // PATCH 10.20.30.40:3000/users/5/set-role/ADMIN
     @Patch(':id/set-role/:role')
     @Roles(UserRole.ADMIN)
     @HttpCode(HttpStatus.NO_CONTENT)

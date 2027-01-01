@@ -11,11 +11,13 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { Roles } from '../auth/types/auth.decorators';
 import { CandidatesService } from './candidates.service';
 import { CandidateDto } from './dto/candidate.dto';
 import { CandidateSaveDto } from './dto/candidate.save.dto';
 import { CandidateMapper } from './dto/candidate.mapper';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { UserRole } from '../users/enums/user-role.enum';
 
 @Controller('candidates')
 export class CandidatesController {
@@ -25,6 +27,7 @@ export class CandidatesController {
     ) {}
 
     @Post()
+    @Roles(UserRole.ADMIN, UserRole.CANDIDATE)
     @ApiCreatedResponse({ type: CandidateDto })
     async create(@Body() candidate: CandidateSaveDto): Promise<CandidateDto> {
         const saved = await this.service.create(this.mapper.mapDtoToEntity(candidate));
@@ -32,6 +35,7 @@ export class CandidatesController {
     }
 
     @Get()
+    @Roles(UserRole.ADMIN, UserRole.CANDIDATE)
     @ApiOkResponse({ type: CandidateDto, isArray: true })
     async getAll(): Promise<CandidateDto[]> {
         return this.mapper.mapEntityListToDtoList(
@@ -40,17 +44,20 @@ export class CandidatesController {
     }
 
     @Get(':id')
+    @Roles(UserRole.ADMIN, UserRole.CANDIDATE)
     @ApiOkResponse({ type: CandidateDto })
     async getById(@Param('id', ParseIntPipe) id: number): Promise<CandidateDto> {
         return this.mapper.mapEntityToDto(await this.service.getActiveUserById(id));
     }
 
+    @Roles(UserRole.ADMIN, UserRole.CANDIDATE)
     @Patch(':id/activate')
     @HttpCode(HttpStatus.NO_CONTENT)
     async activate(@Param('id', ParseIntPipe) id: number): Promise<void> {
         await this.service.activateById(id);
     }
 
+    @Roles(UserRole.ADMIN, UserRole.CANDIDATE)
     @Delete(':id')
     @HttpCode(HttpStatus.NO_CONTENT)
     async deleteById(@Param('id', ParseIntPipe) id: number): Promise<void> {
