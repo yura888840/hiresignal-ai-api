@@ -1,16 +1,15 @@
-## Стратегия чанкинга
+## Chunking Strategy
 
-В проекте планируется помощник по заполнению резюме (вакансии )
+The project includes an assistant for filling out resumes (and job applications).
 
-Я планирую загружать документы - переменной длины.
-Инструкции к сайту. Одна может быть большой, другая меньше.
+I plan to upload documents of varying lengths, such as website instructions—some may be quite long, others shorter.
 
-Ну и - какие- то статьи относительно большого размера - о резюме, правильности заполнения резюме, а так же вакансии
+Additionally, there will be articles of significant length covering topics like resumes, best practices for completing them, and job vacancy information.
 
-Один раздел может быть больше другого.
+Some sections may be larger than others.
 
-Выбранная стратегия : 
-Фиксированный размер с overlap
+Selected strategy: 
+Fixed-size chunking with overlap
 
 ## Setup
 
